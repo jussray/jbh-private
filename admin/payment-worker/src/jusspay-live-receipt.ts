@@ -42,7 +42,14 @@ export async function handleJussPayLiveReceiptReadiness(request: Request, env: E
   let raw:string;
   try {raw=await readBoundedText(request,1024);}catch{return json({error:"invalid_body"},400);}
   if(!await verifyLiveReceiptSignature(raw,request.headers.get("x-jbh-jusspay-signature")||"",secret))return json({error:"invalid_signature"},401);
-  if(raw!==JSON.stringify({schema:"jbh-private/jusspay-live-readiness@v1"}))return json({error:"invalid_body"},400);
+  const schema="jbh-private/jusspay-live-readiness@v2";
+  let probe: {schema?:unknown;coreReleaseSha?:unknown;nonce?:unknown};
+  try {probe=JSON.parse(raw);}catch{return json({error:"invalid_body"},400);}
+  if(!probe||typeof probe!=="object"||Array.isArray(probe)||
+     probe.schema!==schema||typeof probe.coreReleaseSha!=="string"||!/^[a-f0-9]{40}$/.test(probe.coreReleaseSha)||
+     typeof probe.nonce!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(probe.nonce)||
+     Object.keys(probe).length!==3)return json({error:"invalid_body"},400);
+  const {coreReleaseSha,nonce}=probe;
   try {
     const sql=neon(env.DATABASE_URL);
     const rows=await sql`
@@ -59,7 +66,7 @@ export async function handleJussPayLiveReceiptReadiness(request: Request, env: E
         AS ready
     `;
     if(rows[0]?.ready!==true)return json({error:"receipt_schema_unavailable"},503);
-    if (!await liveCheckoutAuthority(env)) return json({error:"checkout_authority_unavailable"},503);
-    return json({schema:"jbh-private/jusspay-live-readiness@v1",livemode:true,configured:true,checkoutAuthority:"approved-v1",releaseSha:env.RELEASE_SHA});
+    if (!await liveCheckoutAuthority(env,coreReleaseSha)) return json({error:"checkout_authority_unavailable"},503);
+    return json({schema,livemode:true,configured:true,checkoutAuthority:"approved-v2",coreReleaseSha,nonce,releaseSha:env.RELEASE_SHA});
   }catch{return json({error:"receipt_schema_unavailable"},503);}
 }

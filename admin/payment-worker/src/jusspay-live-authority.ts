@@ -2,13 +2,15 @@ import { neon } from "@neondatabase/serverless";
 import type { Env } from "./shared";
 
 // The independent database is read on every checkout probe; never cache approval.
-export async function liveCheckoutAuthority(env: Env): Promise<boolean> {
+export async function liveCheckoutAuthority(env: Env, coreReleaseSha: string): Promise<boolean> {
   const url = env.JBH_LIVE_AUTHORITY_DATABASE_URL;
-  if (!url || url === env.DATABASE_URL) return false;
+  if (!url || url === env.DATABASE_URL || !/^[a-f0-9]{40}$/.test(coreReleaseSha) || !/^[a-f0-9]{40}$/.test(env.RELEASE_SHA||"")) return false;
   try {
     const sql = neon(url);
     const rows = await sql`
       SELECT approved AND emergency_clear AND expires_at > statement_timestamp()
+        AND core_release_sha = ${coreReleaseSha}
+        AND receiver_release_sha = ${env.RELEASE_SHA}
         AND NOT has_table_privilege(current_user,'public.jbh_live_checkout_authority','INSERT')
         AND NOT has_table_privilege(current_user,'public.jbh_live_checkout_authority','UPDATE')
         AND NOT has_table_privilege(current_user,'public.jbh_live_checkout_authority','DELETE')
