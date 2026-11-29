@@ -66,3 +66,7 @@ Required remembrance question:
 This entrypoint supplements repository-local instructions and never weakens truthful commerce, privacy, brand ownership, approvals, evidence, rollback, or non-deletion.
 
 Verification note: this authority entrypoint participates in the exact-head private AI-skill contract gate; this note does not expand execution authority.
+
+## Existing-task continuity and portable export
+
+For explicit owner requests to add to tasks or update automations, refine the relevant existing scheduled task in place; preserve identity, cadence, enabled state, original purpose and unrelated instructions. Never create, close, pause, delete or replace a task to fit a quota. Report missing scheduler access or a missing suitable task. Export only sanitized applicable workflow instructions into the authorized project's existing carrier, never private prompts, scheduler IDs, personal data or secrets. Use non-sensitive fingerprints and 5W1H receipts; separate actual scheduler readback, repository/CI, and observed runtime evidence. Do not blindly retry uncertain delivery or close issues before verified acceptance. Preserve private vendor/customer isolation, catalog, payment, order, fulfillment, secret and provider authority; no purchase, pricing, contact, charge or deployment is authorized. Instruction export is not runtime adoption or provider activation.
