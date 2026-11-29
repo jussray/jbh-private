@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { liveCheckoutAuthority } from "./jusspay-live-authority";
 import { type Env, json, readBoundedText } from "./shared";
-import { liveReceiptSecret, parseLiveReceipt, verifyLiveReceiptSignature, liveReceiptAcknowledgment } from "./jusspay-live-receipt-model";
+import { signReadinessResponse, liveReceiptSecret, parseLiveReceipt, verifyLiveReceiptSignature, liveReceiptAcknowledgment } from "./jusspay-live-receipt-model";
 
 export async function handleJussPayLiveReceipt(request: Request, env: Env): Promise<Response> {
   if (env.JBH_JUSSPAY_LIVE_RECEIPTS_ENABLED !== "true") return json({error:"not_found"},404);
@@ -42,7 +42,7 @@ export async function handleJussPayLiveReceiptReadiness(request: Request, env: E
   let raw:string;
   try {raw=await readBoundedText(request,1024);}catch{return json({error:"invalid_body"},400);}
   if(!await verifyLiveReceiptSignature(raw,request.headers.get("x-jbh-jusspay-signature")||"",secret))return json({error:"invalid_signature"},401);
-  const schema="jbh-private/jusspay-live-readiness@v2";
+  const schema="jbh-private/jusspay-live-readiness@v3";
   let probe: {schema?:unknown;coreReleaseSha?:unknown;nonce?:unknown};
   try {probe=JSON.parse(raw);}catch{return json({error:"invalid_body"},400);}
   if(!probe||typeof probe!=="object"||Array.isArray(probe)||
@@ -67,6 +67,8 @@ export async function handleJussPayLiveReceiptReadiness(request: Request, env: E
     `;
     if(rows[0]?.ready!==true)return json({error:"receipt_schema_unavailable"},503);
     if (!await liveCheckoutAuthority(env,coreReleaseSha)) return json({error:"checkout_authority_unavailable"},503);
-    return json({schema,livemode:true,configured:true,checkoutAuthority:"approved-v2",coreReleaseSha,nonce,releaseSha:env.RELEASE_SHA});
+    const result={schema,livemode:true,configured:true,checkoutAuthority:"approved-v3",coreReleaseSha,nonce,releaseSha:env.RELEASE_SHA};
+    const mac=await signReadinessResponse(JSON.stringify(result),secret);
+    return json(result,200,{"x-jbh-response-signature":mac});
   }catch{return json({error:"receipt_schema_unavailable"},503);}
 }
