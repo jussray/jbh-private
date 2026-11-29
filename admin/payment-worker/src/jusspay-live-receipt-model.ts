@@ -28,3 +28,12 @@ export function liveReceiptAcknowledgment(receipt: LiveReceipt, result: {state:u
       (receipt.state !== "awaiting_owner_dispatch" && result.state !== "hold")) return null;
   return {schema:"jbh-private/jusspay-live-receipt@v1",received:true,livemode:true,orderId:receipt.orderId,eventId:receipt.eventId,state:result.state,duplicate:result.duplicate};
 }
+
+/** Domain-separated MAC over the exact readiness response bytes. */
+export async function signReadinessResponse(raw: string, secret: string): Promise<string> {
+  if (secret.length < 32 || secret.length > 512) throw new Error("invalid_readiness_key");
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const mac = await crypto.subtle.sign("HMAC",key,enc.encode("jbh-readiness-response@v3\n"+raw));
+  return Array.from(new Uint8Array(mac),x=>x.toString(16).padStart(2,"0")).join("");
+}

@@ -1,0 +1,14 @@
+# Independent authority commissioning (owner only)
+
+This is an operator-only runbook, not an approval, release or activation. Keep checkout paused throughout commissioning. Do not run it from CI.
+
+1. Review migration 020 and the receipt journal migration 019; apply through the independent database administrator only. Confirm the authority table has exactly one denied row before provisioning.
+2. On the exact authority database, run the sibling reader provisioning SQL. It creates a non-login role intentionally. Use the approved secret manager or interactive psql password prompt, never password arguments, shell history, logs or Git. Independently enable login only after privilege review.
+3. Run the sibling monitor query as the actual reader. Require exactly one row, can_read and no_set_role true, can_write, can_write_columns, can_create, can_create_schema and unsafe_role false. Treat zero rows, exceptions and missing privileges as failure. Test denied writes on an isolated database branch; never write to the production authority row to test access.
+4. The receiver needs DATABASE_URL (receipt writer) and the distinct JBH_LIVE_AUTHORITY_DATABASE_URL (authority reader). Verify their effective database identities and privileges independently. The receiver uses JBH_JUSSPAY_LIVE_RECEIPT_SECRET and JBH_JUSSPAY_LIVE_RECEIPTS_ENABLED; the core uses JBH_PRIVATE_LIVE_RECEIPT_SECRET and JBH_PRIVATE_LIVE_RECEIPTS_ENABLED. The live receipt secret must match only across these two Workers and must be different from all sandbox and operator keys. Use secret management, not versioned configuration.
+5. Confirm exact serving release identities, v3 compatibility, and the signed response contract. Verify tax configuration, vendor availability, merchant/account mapping, persistent Stripe prices, webhook handling, receipt storage and sandbox checkout. Keep deployment permissions independently controlled; never route to a pre-gate release.
+6. Reconcile old JBH sessions using the existing owner-only per-order emergency endpoint; never bulk-expire an entire Stripe account. Confirm linkage, unpaid/open status and provider result. Reconcile completed or ambiguous sessions separately; preserve webhook continuity.
+7. Independent owner review only: approval and emergency clearance of the exact release pair with a bounded expiry occur outside Git and CI. No approval statement or credentials are supplied by this runbook.
+8. Schedule the monitor with the reader identity in the owner's monitoring environment. Alert on missing/multiple rows, errors, any unsafe privilege, denied state, or four-hour expiry warning. Never extend approval automatically. Monitoring is read-only and is not itself proof of a working checkout.
+
+No payment, binding change, migration execution or monitoring schedule is authorized by this file.
