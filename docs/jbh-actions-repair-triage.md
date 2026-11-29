@@ -1,7 +1,7 @@
 # JBH Actions repair triage
 
-This is an advisory carrier for four existing checks: security build, secret history,
-merge membrane, and paid order reconciliation. After a trusted same-repository
+This is an advisory carrier for five existing checks: security build, secret history,
+merge membrane, paid order reconciliation, and the test ledger. After a trusted same-repository
 main run fails, it reads only GitHub Actions metadata and emits a fixed reason code
 plus exact run, attempt, and commit. No job output, artifacts, customer data, private
 diagnostics, credentials, or payment receipts are copied into the receipt.

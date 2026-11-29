@@ -28,6 +28,7 @@ test('payment, secret and merge failures go only to fixed review routes',()=>{
     ['paid-order-reconciliation-exact-head','review_payment_reconciliation_no_runtime_changes'],
     ['secret-history-scan','review_scan_privately_do_not_suppress'],
     ['merge-membrane-exact-head','review_exact_head_and_protected_gate'],
+    ['control-room-test-ledger','review_exact_head_ledger_evidence_no_status_inference'],
   ]){
     const out=route({...run,path:'.github/workflows/'+file+'.yml'});
     assert.equal(out.reason,reason);

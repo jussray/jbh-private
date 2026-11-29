@@ -6,6 +6,7 @@ const KNOWN=Object.freeze({
   '.github/workflows/secret-history-scan.yml':'secret_history',
   '.github/workflows/merge-membrane-exact-head.yml':'merge_membrane',
   '.github/workflows/paid-order-reconciliation-exact-head.yml':'paid_order',
+  '.github/workflows/control-room-test-ledger.yml':'test_ledger',
 });
 const TRANSIENT_SETUP=new Set(['Set up job','Select hosted Node 24 without setup-node']);
 const SHA=/^[a-f0-9]{40}$/;
@@ -34,6 +35,7 @@ export function classify(run,jobs,{repositoryId,runId,headSha,attempt}={}){
   if(lane==='paid_order')return result('review_payment_reconciliation_no_runtime_changes',subject);
   if(lane==='secret_history')return result('review_scan_privately_do_not_suppress',subject);
   if(lane==='merge_membrane')return result('review_exact_head_and_protected_gate',subject);
+  if(lane==='test_ledger')return result('review_exact_head_ledger_evidence_no_status_inference',subject);
   const setupOnly=failed.every(j=>{
     if(!Array.isArray(j.steps)||j.steps.some(s=>!['success','failure','skipped'].includes(s?.conclusion)))return false;
     const steps=j.steps.filter(s=>s.conclusion==='failure');

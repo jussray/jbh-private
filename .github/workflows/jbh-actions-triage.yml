@@ -7,6 +7,7 @@ on:
       - Secret History Scan
       - Merge Membrane Exact-Head
       - Paid Order Reconciliation Exact-Head Gate
+      - Control Room Test Ledger
     types: [completed]
     branches: [main]
   pull_request:
