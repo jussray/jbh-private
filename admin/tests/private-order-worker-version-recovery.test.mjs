@@ -111,6 +111,7 @@ test("staging checks credentials before dependency install and authenticates pri
  assert.match(workflow,/GH_TOKEN: \$\{\{ github\.token \}\}/);
  assert.match(workflow,/https:\/\/x-access-token:\$\{GH_TOKEN\}@github\.com\/\$\{GITHUB_REPOSITORY\}\.git/);
  assert.ok(workflow.indexOf("Check required staging credentials")<workflow.indexOf("Install locked dependencies"));
+ assert.match(workflow,/git remote set-url origin "https:\/\/github\.com\/\$\{GITHUB_REPOSITORY\}\.git"/);
  assert.match(workflow,/node scripts\/private-worker-version-recovery\.mjs --check-config/);
  const build=readFileSync(new URL("../../.github/workflows/security-build.yml",import.meta.url),"utf8");
  assert.match(build,/node scripts\/private-worker-version-recovery\.mjs --bundle-only/);
