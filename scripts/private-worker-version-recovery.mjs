@@ -93,20 +93,42 @@ export function verifyBundleReadback(staged,name,expected,release) {
     typeof m.content_base64==="string" && m.content_base64===expected.toString("base64"),"staged_module_bytes_mismatch");
 }
 
+export function githubReadHeaders(token) {
+  requireThat(typeof token==="string" && token.trim().length>0, "missing_github_read_token");
+  return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","User-Agent":"jbh-version-recovery","X-GitHub-Api-Version":"2022-11-28"};
+}
+export function recoveryInputs(mode,env) {
+  const release=env.EXPECTED_HEAD_SHA;
+  requireThat(SHA.test(release||""),"invalid_expected_head");
+  if(mode==="--bundle-only") return {release};
+  requireThat(["--preflight","--stage"].includes(mode),"invalid_mode");
+  requireThat(/^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID||""),"missing_cloudflare_account_id");
+  requireThat(typeof env.CLOUDFLARE_API_TOKEN==="string" && env.CLOUDFLARE_API_TOKEN.trim().length>0,"missing_cloudflare_api_token");
+  requireThat(env.JBH_RECOVERY_ACTIVE_VERSION===undefined || VERSION.test(env.JBH_RECOVERY_ACTIVE_VERSION),"invalid_active_version_pin");
+  if(mode==="--stage") requireThat(env.JBH_RECOVERY_APPROVAL==="STAGE_JBH_WORKER_VERSION","explicit_staging_approval_required");
+  githubReadHeaders(env.GH_TOKEN);
+  return {release,account:env.CLOUDFLARE_ACCOUNT_ID,token:env.CLOUDFLARE_API_TOKEN,explicitPin:env.JBH_RECOVERY_ACTIVE_VERSION,githubToken:env.GH_TOKEN};
+}
+export function recoveryBundleReceipt(release,name,module) {
+  requireThat(SHA.test(release) && /^[A-Za-z0-9_-]+\.js$/.test(name) && Buffer.isBuffer(module) && module.length>0,"invalid_bundle");
+  return {schema:"jbh-worker-recovery-bundle@v1",releaseSha:release,mainModule:name,
+    bundleSha256:createHash("sha256").update(module).digest("hex"),bundleBytes:module.length,
+    staged:false,productionTrafficChanged:false,providerVerified:false};
+}
+
 async function run() {
   const mode=process.argv[2]||"--preflight";
-  requireThat(["--preflight","--stage"].includes(mode) && process.argv.length<=3,"invalid_mode");
-  const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
-  const explicitPin=process.env.JBH_RECOVERY_ACTIVE_VERSION,release=process.env.EXPECTED_HEAD_SHA;
-  requireThat(/^[a-f0-9]{32}$/i.test(account||"") && typeof token==="string" && token.length>0 &&
-    (explicitPin===undefined || VERSION.test(explicitPin)) && SHA.test(release||""),"missing_recovery_configuration");
+  requireThat(["--preflight","--stage","--bundle-only","--check-config"].includes(mode) && process.argv.length<=3,"invalid_mode");
+  const {account,token,explicitPin,release,githubToken}=recoveryInputs(mode==="--check-config"?"--stage":mode,process.env);
+  if(mode==="--check-config"){console.log("Required staging configuration present; values omitted.");return;}
   const git=(args)=>execFileSync("git",args,{encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();
   const root=git(["rev-parse","--show-toplevel"]);
   requireThat(resolve(process.cwd())===resolve(root),"run_from_repository_root");
   requireThat(git(["rev-parse","HEAD"])===release && git(["status","--porcelain"])==="","checkout_not_exact_or_clean");
-  if(mode==="--stage") requireThat(process.env.JBH_RECOVERY_APPROVAL==="STAGE_JBH_WORKER_VERSION","explicit_staging_approval_required");
+  // Build-only checks can run on any immutable candidate without provider credentials.
+  // Provider operations still require authenticated current-main verification.
   async function assertMain() {
-    const r=await fetch("https://api.github.com/repos/jussray/jbh-private/git/ref/heads/main",{headers:{Accept:"application/vnd.github+json","User-Agent":"jbh-version-recovery"},redirect:"error",signal:AbortSignal.timeout(15000)});
+    const r=await fetch("https://api.github.com/repos/jussray/jbh-private/git/ref/heads/main",{headers:githubReadHeaders(githubToken),redirect:"error",signal:AbortSignal.timeout(15000)});
     requireThat(r.ok,"main_readback_failed");
     const d=await r.json();
     requireThat(d?.object?.sha===release,"approved_head_not_current_main");
@@ -121,21 +143,25 @@ async function run() {
     return d.result;
   }
   const active=async()=>singleActiveVersion(await cf(named+"/deployments"));
-  await assertMain();
-  // Resolve once, then use this immutable pin for the entire staging operation.
-  const expectedVersion=resolveRecoveryVersion(await cf(named+"/deployments"),explicitPin);
-  const before=await cf(beta+"/versions/"+expectedVersion);
-  const plan=recoveryPlan(before,{activeVersion:await active(),expectedVersion,release});
-  requireThat(before.source==="api","recovery_requires_script_api_provenance");
-  const receipt={schema:"jbh-worker-recovery@v1",releaseSha:release,activeVersion:expectedVersion,
-    inheritedBindings:plan.bindings.filter(b=>b.type==="inherit").length,
-    staged:false,productionTrafficChanged:false};
-  if(mode==="--preflight"){console.log(JSON.stringify(receipt));return;}
+  let expectedVersion,before,plan,receipt;
+  if(mode!=="--bundle-only"){
+    await assertMain();
+    // Resolve once, then use this immutable pin for the entire staging operation.
+    expectedVersion=resolveRecoveryVersion(await cf(named+"/deployments"),explicitPin);
+    before=await cf(beta+"/versions/"+expectedVersion);
+    plan=recoveryPlan(before,{activeVersion:await active(),expectedVersion,release});
+    requireThat(before.source==="api","recovery_requires_script_api_provenance");
+    receipt={schema:"jbh-worker-recovery@v1",releaseSha:release,activeVersion:expectedVersion,
+      inheritedBindings:plan.bindings.filter(b=>b.type==="inherit").length,
+      staged:false,productionTrafficChanged:false};
+    if(mode==="--preflight"){console.log(JSON.stringify(receipt));return;}
+  }
   // No production credentials are passed to build/test subprocesses.
   const env={};
   for(const k of ["PATH","HOME","TMPDIR","TMP","TEMP","SystemRoot","USERPROFILE"])
     if(process.env[k]!==undefined)env[k]=process.env[k];
   env.CI="true";
+  env.WRANGLER_SEND_METRICS="false";
   env.EXPECTED_HEAD_SHA=release;
   const dir=mkdtempSync(join(tmpdir(),"jbh-recovery-"));
   try {
@@ -146,8 +172,10 @@ async function run() {
     requireThat(js.length===1 && entries.every(e=>e.isFile()&&(e.name===js[0].name||e.name===js[0].name+".map"||e.name==="README.md")),"unsupported_bundle_layout");
     const module=readFileSync(join(dir,js[0].name));
     requireThat(module.length>0,"empty_bundle");
-    const digest=createHash("sha256").update(module).digest("hex");
+    const bundle=recoveryBundleReceipt(release,js[0].name,module);
+    const digest=bundle.bundleSha256;
     requireThat(git(["rev-parse","HEAD"])===release && git(["status","--porcelain"])==="","checkout_changed_during_build");
+    if(mode==="--bundle-only"){console.log(JSON.stringify(bundle));return;}
     await assertMain();
     requireThat(await active()===expectedVersion,"active_version_changed");
     // Pin every inherited binding to the reviewed version. No deploy endpoint,

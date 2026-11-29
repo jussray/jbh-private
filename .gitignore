@@ -6,3 +6,5 @@
 **/.DS_Store
 **/.vite/
 .cache/
+/.worker-test-dist/
+/.wrangler/

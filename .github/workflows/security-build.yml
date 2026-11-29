@@ -59,6 +59,10 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: npm run typecheck:worker && npm run test:worker
 
+      - name: Build credential-free recovery bundle proof
+        working-directory: ${{ github.workspace }}
+        run: node scripts/private-worker-version-recovery.mjs --bundle-only
+
       - name: Classify admin dependency advisories
         shell: bash
         run: |
