@@ -43,3 +43,12 @@ test("only an independently approved exact release pair can grant checkout readi
  assert.match(receiver,/Object\.keys\(probe\)\.length!==3/);
  assert.match(receiver,/coreReleaseSha,nonce,releaseSha:env\.RELEASE_SHA/);
 });
+
+test("authority migration contains two complete SHA checks and exactly one closed seed",()=>{
+ const sql=read("admin/migrations/020_jbh_live_checkout_authority.sql");
+ for(const column of ["core_release_sha","receiver_release_sha"]) {
+   assert.ok(sql.includes(column+" text CHECK ("+column+" ~ '^[a-f0-9]{40}$')"),column);
+ }
+ assert.equal((sql.match(/^\s*INSERT INTO public\.jbh_live_checkout_authority/gm)||[]).length,1);
+ assert.equal((sql.match(/^COMMIT;$/gm)||[]).length,1);
+});

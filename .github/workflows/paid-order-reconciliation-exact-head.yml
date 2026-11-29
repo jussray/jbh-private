@@ -27,6 +27,9 @@ on:
       - "admin/migrations/013_dispatch_authority_gate.sql"
       - "admin/migrations/014_shopify_physical_dispatch_gate.sql"
       - "admin/migrations/019_jusspay_live_receipt_journal.sql"
+      - "admin/migrations/020_jbh_live_checkout_authority.sql"
+      - "admin/tests/jbh-live-checkout-authority.sql"
+      - "admin/tests/private-order-worker-live-authority-contract.test.mjs"
       - "admin/tests/jusspay-live-receipt-journal.sql"
       - "admin/tests/private-order-worker-jusspay-live-receipt.test.mjs"
       - "admin/scripts/preflight-shopify-physical-order-schema.mjs"
@@ -159,3 +162,5 @@ jobs:
           set -euo pipefail
           psql -h 127.0.0.1 -p 5432 -U receipt_fixture -d receipt_fixture --set=ON_ERROR_STOP=1 --file=admin/migrations/019_jusspay_live_receipt_journal.sql
           psql -h 127.0.0.1 -p 5432 -U receipt_fixture -d receipt_fixture --set=ON_ERROR_STOP=1 --file=admin/tests/jusspay-live-receipt-journal.sql
+          psql -h 127.0.0.1 -p 5432 -U receipt_fixture -d receipt_fixture --set=ON_ERROR_STOP=1 --file=admin/migrations/020_jbh_live_checkout_authority.sql
+          psql -h 127.0.0.1 -p 5432 -U receipt_fixture -d receipt_fixture --set=ON_ERROR_STOP=1 --file=admin/tests/jbh-live-checkout-authority.sql
