@@ -52,3 +52,14 @@ requireTruth(adminReadme.includes(contract.privateOrderControl.paidWebhookPath),
 requireTruth(adminReadme.includes(contract.shopify.shopDomain), "private admin README must document the canonical Shopify shop domain");
 
 console.log(`[commerce-seam] private contract verified: ${contract.contractId}`);
+
+// The historical Shopify contract is retained for recovery, not live activation.
+const active = contract.activeCommerce;
+requireTruth(contract.productionTruth.scope === "legacy-shopify-only", "legacy provider proof scope missing");
+requireTruth(active?.contractId === "jbh-jusspay-stripe@v1" && active.commerceProvider === "jusspay" && active.paymentProcessor === "stripe" && active.shopifyRequired === false, "active commerce provider must be first-party JussPay with Stripe");
+requireTruth(active.repoMergeAloneIsActivationProof === false && Array.isArray(active.requiredProof) && active.requiredProof.length >= 6, "active commerce must require independent runtime evidence");
+requireTruth(active.publicCatalogPath === "/api/commerce/catalog" && active.liveCheckoutPath === "/api/jusspay/live/checkout" && active.sandboxCheckoutPath === "/api/jusspay/sandbox/checkout", "active checkout routes drifted");
+requireTruth(active.receiptReadinessPath === "/internal/jusspay/live/readiness" && active.paidReceiptPath === "/internal/jusspay/live/paid-receipt", "active receipt routes drifted");
+requireTruth(index.includes(active.receiptReadinessPath) && index.includes(active.paidReceiptPath), "private JussPay receipt routes missing");
+requireTruth(wrangler.includes("keep_vars = true"), "private deployment must retain existing provider bindings");
+console.log("[commerce-seam] active Stripe/JussPay contract verified; no runtime approval inferred");

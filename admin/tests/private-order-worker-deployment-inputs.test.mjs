@@ -35,7 +35,31 @@ test("deployment workflows keep owner approval and derive operational inputs",()
     assert.ok(contact.includes(name+": ${{ vars."+name+" }}"));
   assert.match(contact,/Production membrane failed: repository must be private/);
   assert.match(contact,/Production membrane failed: main branch must be protected/);
-  assert.match(payment,/node scripts\/resolve-payment-deploy-bindings\.mjs/);
+  assert.doesNotMatch(payment,/node scripts\/resolve-payment-deploy-bindings\.mjs/);
+  assert.doesNotMatch(payment,/--var "(SHOPIFY_ADMIN_API_VERSION|DROPSHIP_BEAUTY_LOCATION_GID):/);
+  assert.match(readFileSync(new URL("../../wrangler.toml",import.meta.url),"utf8"),/keep_vars\s*=\s*true/);
   assert.doesNotMatch(payment,/--var "SHOPIFY_ADMIN_API_VERSION:20[0-9]{2}-/);
   assert.doesNotMatch(payment,/--var "DROPSHIP_BEAUTY_LOCATION_GID:gid:/);
+});
+
+test("payment deployment fails closed before builds and scopes provider credentials",()=>{
+  const workflow=readFileSync(new URL("../../.github/workflows/deploy-private-payment-control.yml",import.meta.url),"utf8");
+  assert.match(workflow,/Production membrane failed: repository must be private/);
+  assert.match(workflow,/Production membrane failed: main branch must be protected/);
+  assert.match(workflow,/Production membrane failed: dispatched SHA is no longer current main/);
+  assert.match(workflow,/Production membrane failed: Verify test-ledger contract must be required on main/);
+  const steps=workflow.split(/\n      - name: /);
+  assert.doesNotMatch(steps[0],/secrets\.CLOUDFLARE_/);
+  const gate=steps.findIndex(s=>s.startsWith("Require private protected GitHub production membrane"));
+  const build=steps.findIndex(s=>s.startsWith("Install locked dependencies"));
+  const verify=steps.findIndex(s=>s.startsWith("Verify exact private Worker"));
+  assert.ok(gate>0 && build>gate && verify>build);
+  const allowed=["Prove canonical Worker already exists","Deploy exact verified private Worker"];
+  const privileged=steps.filter(s=>/secrets\.CLOUDFLARE_/.test(s));
+  assert.deepEqual(privileged.map(s=>s.split("\n")[0]),allowed);
+  for(const step of privileged){
+    assert.ok(steps.indexOf(step)>verify);
+    assert.match(step,/secrets\.CLOUDFLARE_API_TOKEN/);
+    assert.match(step,/secrets\.CLOUDFLARE_ACCOUNT_ID/);
+  }
 });

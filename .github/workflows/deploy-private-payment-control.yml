@@ -29,18 +29,59 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       APPROVAL_PHRASE: DEPLOY_JBH_PRIVATE_PAYMENT_CONTROL
     steps:
-      - name: Require main, explicit approval, and Cloudflare deployment bindings
+      - name: Require main and explicit deployment approval
         shell: bash
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main"
           test "$APPROVAL_PHRASE" = "DEPLOY_JBH_PRIVATE_PAYMENT_CONTROL"
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
+
+      - name: Require private protected GitHub production membrane
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="${GITHUB_API_URL:-https://api.github.com}"
+          headers=(
+            -H "Accept: application/vnd.github+json"
+            -H "Authorization: Bearer $GH_TOKEN"
+            -H "X-GitHub-Api-Version: 2022-11-28"
+          )
+          curl -fsSL "${headers[@]}" "$api/repos/$GITHUB_REPOSITORY" > "$RUNNER_TEMP/repository.json"
+          curl -fsSL "${headers[@]}" "$api/repos/$GITHUB_REPOSITORY/branches/main" > "$RUNNER_TEMP/main-branch.json"
+          node --input-type=module <<'NODE'
+          import {readFileSync} from "node:fs";
+          const root = process.env.RUNNER_TEMP;
+          const repository = JSON.parse(readFileSync(`${root}/repository.json`, "utf8"));
+          const main = JSON.parse(readFileSync(`${root}/main-branch.json`, "utf8"));
+          if (repository.private !== true) {
+            throw new Error("Production membrane failed: repository must be private.");
+          }
+          if (main.commit?.sha !== process.env.EXPECTED_HEAD_SHA) {
+            throw new Error("Production membrane failed: dispatched SHA is no longer current main.");
+          }
+          if (main.protected !== true) {
+            throw new Error("Production membrane failed: main branch must be protected.");
+          }
+          const requiredStatusChecks = main.protection?.required_status_checks;
+          const requiredContexts = [
+            ...(Array.isArray(requiredStatusChecks?.contexts) ? requiredStatusChecks.contexts : []),
+            ...(Array.isArray(requiredStatusChecks?.checks)
+              ? requiredStatusChecks.checks.map((item) => item?.context).filter(Boolean)
+              : []),
+          ];
+          if (requiredStatusChecks?.enforcement_level === "off" || !requiredContexts.includes("Verify test-ledger contract")) {
+            throw new Error("Production membrane failed: Verify test-ledger contract must be required on main.");
+          }
+          console.log(JSON.stringify({
+            repository: repository.full_name,
+            visibility: repository.visibility,
+            private: repository.private,
+            mainProtected: main.protected,
+            requiredStatusChecks: requiredContexts,
+          }));
+          NODE
 
       - name: Fetch exact target head without reusable actions
         shell: bash
@@ -79,12 +120,20 @@ jobs:
         run: npm run verify:worker:cloudflare
 
       - name: Prove canonical Worker already exists
-        run: npx wrangler deployments list --config wrangler.toml
-
-      - name: Resolve authoritative existing payment configuration
-        run: node scripts/resolve-payment-deploy-bindings.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx wrangler deployments list --config wrangler.toml
 
       - name: Deploy exact verified private Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -93,6 +142,4 @@ jobs:
           npx wrangler deploy --strict --config wrangler.toml \
             --tag "$EXPECTED_HEAD_SHA" \
             --message "sha:$EXPECTED_HEAD_SHA" \
-            --var "RELEASE_SHA:$EXPECTED_HEAD_SHA" \
-            --var "SHOPIFY_ADMIN_API_VERSION:$SHOPIFY_ADMIN_API_VERSION" \
-            --var "DROPSHIP_BEAUTY_LOCATION_GID:$DROPSHIP_BEAUTY_LOCATION_GID"
+            --var "RELEASE_SHA:$EXPECTED_HEAD_SHA"

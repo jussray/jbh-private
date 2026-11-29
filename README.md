@@ -2,6 +2,10 @@
 
 ⛔ **DO NOT make this repo public.** It contains private admin, order, procurement, vendor, sourcing, and brand-control material.
 
+## Active provider: Stripe via JussPay
+
+The active commerce contract is `jbh-jusspay-stripe@v1` under `activeCommerce` in `.control-room/commerce-seam.json`. Shopify is retained for historical order recovery only; its settings, subscription, and preflight are not JussPay activation requirements. The JussPay signed receipt and independent exact-release authority remain mandatory. No merge or deployment arms checkout.
+
 ## Repository authority
 
 The canonical JBH split is:
@@ -54,7 +58,7 @@ The Worker exposes:
 
 Shopify paid-order intake requires provider-held `SHOPIFY_WEBHOOK_SECRET`, the canonical `SHOPIFY_SHOP_DOMAIN`, and the intended private `DATABASE_URL`. Those values must never be committed or placed in browser/Vite variables.
 
-## Production truth boundary
+## Legacy Shopify production truth boundary
 
 A merged private Worker implementation is **not** proof that Shopify is delivering paid orders here.
 

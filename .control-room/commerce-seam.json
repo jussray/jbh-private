@@ -29,6 +29,27 @@
       "Shopify orders/paid subscription targets the private paidWebhookPath",
       "read-only Shopify physical-order schema preflight passes on the intended private database, including the customer email-or-phone invariant",
       "signed synthetic paid webhook is accepted once, duplicate is idempotent, invalid signature is rejected"
+    ],
+    "scope": "legacy-shopify-only"
+  },
+  "activeCommerce": {
+    "contractId": "jbh-jusspay-stripe@v1",
+    "commerceProvider": "jusspay",
+    "paymentProcessor": "stripe",
+    "shopifyRequired": false,
+    "publicCatalogPath": "/api/commerce/catalog",
+    "liveCheckoutPath": "/api/jusspay/live/checkout",
+    "sandboxCheckoutPath": "/api/jusspay/sandbox/checkout",
+    "receiptReadinessPath": "/internal/jusspay/live/readiness",
+    "paidReceiptPath": "/internal/jusspay/live/paid-receipt",
+    "repoMergeAloneIsActivationProof": false,
+    "requiredProof": [
+      "exact deployed public, JussPay and receiver releases",
+      "approved SKU and price mapping plus verified stock, supplier, shipping and tax terms",
+      "sandbox checkout and signed webhook with durable receipt, duplicate and refund handling",
+      "production receipt database and independent expiring checkout authority for exact release pair",
+      "protected private repository and approved production rollout",
+      "branded storefront live readiness without a live test charge"
     ]
   }
 }
