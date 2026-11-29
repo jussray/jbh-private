@@ -1,0 +1,90 @@
+name: JBH Actions repair triage
+
+on:
+  workflow_run:
+    workflows:
+      - Private security build
+      - Secret History Scan
+      - Merge Membrane Exact-Head
+      - Paid Order Reconciliation Exact-Head Gate
+    types: [completed]
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/jbh-actions-triage.yml'
+      - 'scripts/jbh-actions-triage.mjs'
+      - 'test/jbh-actions-triage.test.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact candidate without retaining a credential in the remote
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init .
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "$CANDIDATE_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+
+      - name: Test bounded classifier without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          node24="$(find /opt/hostedtoolcache/node -mindepth 1 -maxdepth 1 -type d -name '24.*' | sort -V | tail -1)/x64/bin/node"
+          test -x "$node24"
+          "$node24" --test test/jbh-actions-triage.test.mjs
+
+  triage:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.conclusion == 'failure'
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch trusted workflow code, not the triggering run head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRUSTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$TRUSTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init .
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "$TRUSTED_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TRUSTED_SHA"
+
+      - name: Route verified failure without raw logs or write privileges
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          node24="$(find /opt/hostedtoolcache/node -mindepth 1 -maxdepth 1 -type d -name '24.*' | sort -V | tail -1)/x64/bin/node"
+          test -x "$node24"
+          "$node24" scripts/jbh-actions-triage.mjs
