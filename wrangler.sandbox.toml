@@ -1,0 +1,13 @@
+name = "jbh-private-payment-control-sandbox"
+main = "admin/payment-worker/src/jusspay-sandbox-receiver.mjs"
+compatibility_date = "2026-11-29"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+JBH_JUSSPAY_RECEIPTS_ENABLED = "true"
+NEON_DATA_API_URL = "pending"
+
+[observability]
+enabled = true
