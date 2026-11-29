@@ -38,6 +38,7 @@ jobs:
           test -n "$GH_TOKEN"
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --depth=1 origin "$EXPECTED_HEAD_SHA"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
       - name: Select hosted Node 24
