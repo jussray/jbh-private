@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { liveCheckoutAuthority } from "./jusspay-live-authority";
 import { type Env, json, readBoundedText } from "./shared";
 import { liveReceiptSecret, parseLiveReceipt, verifyLiveReceiptSignature, liveReceiptAcknowledgment } from "./jusspay-live-receipt-model";
 
@@ -58,6 +59,7 @@ export async function handleJussPayLiveReceiptReadiness(request: Request, env: E
         AS ready
     `;
     if(rows[0]?.ready!==true)return json({error:"receipt_schema_unavailable"},503);
-    return json({schema:"jbh-private/jusspay-live-readiness@v1",livemode:true,configured:true,releaseSha:env.RELEASE_SHA});
+    if (!await liveCheckoutAuthority(env)) return json({error:"checkout_authority_unavailable"},503);
+    return json({schema:"jbh-private/jusspay-live-readiness@v1",livemode:true,configured:true,checkoutAuthority:"approved-v1",releaseSha:env.RELEASE_SHA});
   }catch{return json({error:"receipt_schema_unavailable"},503);}
 }

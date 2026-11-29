@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
+test("independent authority is denied by default, expires and cannot be written by the reader",()=>{
+ const sql=read("admin/migrations/020_jbh_live_checkout_authority.sql");
+ const policy=read("admin/payment-worker/src/jusspay-live-authority.ts");
+ assert.match(sql,/approved boolean NOT NULL DEFAULT false/);
+ assert.match(sql,/emergency_clear boolean NOT NULL DEFAULT false/);
+ assert.match(sql,/REVOKE ALL ON public\.jbh_live_checkout_authority FROM PUBLIC/);
+ assert.match(policy,/expires_at > statement_timestamp\(\)/);
+ assert.match(policy,/url === env\.DATABASE_URL/);
+ for(const permission of ["INSERT","UPDATE","DELETE","TRUNCATE","TRIGGER"]) assert.ok(policy.includes(",'"+permission+"')"));
+ assert.match(policy,/catch \{ return false; \}/);
+});
+test("checkout probe checks authority but receipt recording is unchanged",()=>{
+ const source=read("admin/payment-worker/src/jusspay-live-receipt.ts");
+ const [receipt,probe]=source.split("export async function handleJussPayLiveReceiptReadiness");
+ assert.doesNotMatch(receipt,/await liveCheckoutAuthority/);
+ assert.match(probe,/if \(!await liveCheckoutAuthority\(env\)\) return json\(\{error:"checkout_authority_unavailable"\},503\)/);
+ assert.match(probe,/checkoutAuthority:"approved-v1"/);
+});
+test("legacy checkout cannot create a live order or Stripe session",()=>{
+ const src=read("admin/api/checkout.ts");
+ assert.match(src,/\^sk_test_/);
+ assert.ok(src.indexOf("^sk_test_")<src.indexOf("storage.createOrder"));
+ assert.ok(src.indexOf("^sk_test_")<src.indexOf("stripe.checkout.sessions.create"));
+});
