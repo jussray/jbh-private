@@ -26,6 +26,8 @@ jobs:
       JBH_RECOVERY_APPROVAL: STAGE_JBH_WORKER_VERSION
     steps:
       - name: Resolve and verify exact owner-approved main
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -33,7 +35,8 @@ jobs:
           test "$JBH_RECOVERY_APPROVAL" = STAGE_JBH_WORKER_VERSION
           test "$GITHUB_SHA" = "$EXPECTED_HEAD_SHA"
           git init .
-          git remote add origin https://github.com/jussray/jbh-private.git
+          test -n "$GH_TOKEN"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --depth=1 origin "$EXPECTED_HEAD_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
@@ -45,12 +48,19 @@ jobs:
           test -x "$node24_root/x64/bin/node"
           printf '%s\n' "$node24_root/x64/bin" >> "$GITHUB_PATH"
           "$node24_root/x64/bin/node" --version | grep -E '^v24\.'
+      - name: Check required staging credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/private-worker-version-recovery.mjs --check-config
       - name: Install locked dependencies without production credentials
         run: npx --yes npm@10.9.2 ci --ignore-scripts --no-audit --no-fund
       - name: Run recovery regression tests before staging
         run: node --test admin/tests/private-order-worker-version-recovery.test.mjs
       - name: Preflight and stage only; never promote
         env:
+          GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         shell: bash
