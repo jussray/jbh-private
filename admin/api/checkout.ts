@@ -16,6 +16,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
   }
+  // Legacy checkout is sandbox-only. All live JBH sessions must pass JussPay authority.
+  if (!/^sk_test_[A-Za-z0-9_]+$/.test(process.env.STRIPE_SECRET_KEY ?? "")) {
+    return res.status(503).json({ error: "Live checkout is available only through the approved storefront" });
+  }
   if (!stripe) return res.status(503).json({ error: "Payments not configured" });
   if (!PUBLIC_URL) return res.status(503).json({ error: "Store URL not configured" });
 
