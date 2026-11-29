@@ -14,6 +14,21 @@ export async function liveCheckoutAuthority(env: Env): Promise<boolean> {
         AND NOT has_table_privilege(current_user,'public.jbh_live_checkout_authority','DELETE')
         AND NOT has_table_privilege(current_user,'public.jbh_live_checkout_authority','TRUNCATE')
         AND NOT has_table_privilege(current_user,'public.jbh_live_checkout_authority','TRIGGER')
+        AND NOT has_any_column_privilege(current_user,'public.jbh_live_checkout_authority','INSERT, UPDATE, REFERENCES')
+        AND current_user = session_user
+        -- A non-inheriting membership can still permit SET ROLE. Deny elevated
+        -- memberships conservatively rather than relying on the current grants.
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_roles r
+          WHERE (r.rolname=current_user OR pg_has_role(current_user,r.oid,'MEMBER'))
+            AND (
+              r.rolsuper OR r.rolcreaterole OR r.rolbypassrls
+              OR has_table_privilege(r.oid,'public.jbh_live_checkout_authority','INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+              OR has_any_column_privilege(r.oid,'public.jbh_live_checkout_authority','INSERT, UPDATE, REFERENCES')
+              OR has_schema_privilege(r.oid,'public','CREATE')
+              OR r.oid=(SELECT relowner FROM pg_catalog.pg_class WHERE oid='public.jbh_live_checkout_authority'::regclass)
+            )
+        )
         AS allowed
       FROM public.jbh_live_checkout_authority WHERE singleton = true
     `;

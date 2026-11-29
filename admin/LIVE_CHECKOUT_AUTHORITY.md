@@ -14,3 +14,8 @@ Do not arm any state as part of a release. Existing Stripe sessions require
 separate emergency reconciliation/expiration. Do not roll back either Worker to
 a version that predates the required authority gate; simultaneous historical
 rollbacks are not controlled by this code. Verify active versions before routing.
+
+The read-only role must also have no column-level write grants, no schema CREATE,
+no elevated role attributes, and no membership allowing role switching into a writer.
+Validate these on the actual database before commissioning; repository contract tests
+are not a database-role integration test. Denial stays the default on any query error.

@@ -26,3 +26,8 @@ test("legacy checkout cannot create a live order or Stripe session",()=>{
  assert.ok(src.indexOf("^sk_test_")<src.indexOf("storage.createOrder"));
  assert.ok(src.indexOf("^sk_test_")<src.indexOf("stripe.checkout.sessions.create"));
 });
+
+test("authority reader rejects column-level grants, role switching and elevated memberships",()=>{
+ const policy=read("admin/payment-worker/src/jusspay-live-authority.ts");
+ for(const s of ["current_user = session_user","pg_has_role(current_user,r.oid,'MEMBER')","r.rolsuper OR r.rolcreaterole OR r.rolbypassrls","has_any_column_privilege(current_user","has_any_column_privilege(r.oid","has_schema_privilege(r.oid,'public','CREATE')","SELECT relowner FROM pg_catalog.pg_class"]) assert.ok(policy.includes(s),s);
+});
