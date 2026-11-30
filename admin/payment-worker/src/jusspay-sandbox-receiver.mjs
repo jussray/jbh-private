@@ -109,7 +109,9 @@ export default {
     try {
       const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(raw)))]
         .map(byte => byte.toString(16).padStart(2, "0")).join("");
+      let stage = "token";
       const token = await createDatabaseToken(env);
+      stage = "data_api";
       const endpoint = env.NEON_DATA_API_URL.replace(/\/$/, "");
       const response = await fetch(endpoint + "/rpc/record_jusspay_sandbox_receipt", {
         method: "POST",
@@ -126,7 +128,7 @@ export default {
           p_receipt_sha256: digest
         })
       });
-      if (!response.ok) return json({ error: "receipt_storage_unavailable" }, 503);
+      if (!response.ok) return json({ error: "data_api_rejected", status: response.status }, 503);
       const result = await response.json();
       if (result?.error === "receipt_conflict") return json({ error: "receipt_conflict" }, 409);
       if (result?.received !== true || !["awaiting_owner_review", "hold"].includes(result.state)) {
@@ -134,7 +136,7 @@ export default {
       }
       return json(result);
     } catch {
-      return json({ error: "receipt_storage_unavailable" }, 503);
+      return json({ error: "receiver_internal_error" }, 503);
     }
   }
 };
