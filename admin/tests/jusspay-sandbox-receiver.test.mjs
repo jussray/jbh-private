@@ -59,6 +59,14 @@ test('grants the dedicated JWT role only to the Neon Data API authenticator', as
   assert.doesNotMatch(migration, /GRANT jbh_sandbox_api TO authenticated;/);
 });
 
+test('serializes per-order transitions and rejects Stripe event ID reuse across ledgers', async () => {
+  const migration = await readFile(new URL('../migrations/019_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-order:' \|\| p_order_id, 0\)\)/);
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-event:' \|\| p_event_id, 0\)\)/);
+  assert.match(migration, /FROM jusspay_sandbox_holds\s+WHERE event_id = p_event_id\s+FOR UPDATE/);
+  assert.match(migration, /FROM jusspay_sandbox_receipts\s+WHERE event_id = p_event_id\s+FOR UPDATE/);
+});
+
 test('publishes only the public signing key through JWKS', async () => {
   const response = await receiver.fetch(new Request('https://receiver.example.test/.well-known/jwks.json'), {});
   assert.equal(response.status, 200);
