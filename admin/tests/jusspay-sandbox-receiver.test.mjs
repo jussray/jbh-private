@@ -60,6 +60,13 @@ test('grants the dedicated JWT role only to the Neon Data API authenticator', as
   assert.doesNotMatch(migration, /GRANT jbh_sandbox_api TO authenticated;/);
 });
 
+test('sandbox migration keeps superseded hold event IDs in a durable ledger', async () => {
+  const migration = await readFile(new URL('../migrations/021_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE TABLE public\\.jusspay_sandbox_receipt_events/);
+  assert.match(migration, /FROM public\\.jusspay_sandbox_receipt_events\\s+WHERE event_id = p_event_id/);
+  assert.match(migration, /REVOKE jbh_sandbox_api FROM authenticated;/);
+});
+
 test('serializes per-order transitions and rejects Stripe event ID reuse across ledgers', async () => {
   const migration = await readFile(new URL('../migrations/019_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-order:' \|\| p_order_id, 0\)\)/);
