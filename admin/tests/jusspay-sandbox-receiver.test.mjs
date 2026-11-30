@@ -56,6 +56,7 @@ function env(privateKey, overrides = {}) {
 test('grants the dedicated JWT role only to the Neon Data API authenticator', async () => {
   const migration = await readFile(new URL('../migrations/021_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
   assert.match(migration, /GRANT jbh_sandbox_api TO authenticator;/);
+  assert.match(migration, /REVOKE jbh_sandbox_api FROM authenticated;/);
   assert.doesNotMatch(migration, /GRANT jbh_sandbox_api TO authenticated;/);
 });
 
