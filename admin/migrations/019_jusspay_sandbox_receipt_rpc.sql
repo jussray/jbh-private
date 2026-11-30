@@ -1,6 +1,7 @@
 -- Sandbox-only RPC used by the isolated jbh-private-payment-control-sandbox Worker.
 -- Prerequisites: create the jbh_sandbox_api read/write role and enable Neon Data API
--- with an external JWT provider before applying this migration.
+-- with an external JWT provider before applying this migration. The custom JWT role
+-- is granted to the Data API authenticator, never inherited by ordinary app users.
 CREATE OR REPLACE FUNCTION public.record_jusspay_sandbox_receipt(
   p_order_id text,
   p_event_id text,
@@ -121,4 +122,4 @@ $fn$;
 REVOKE ALL ON FUNCTION public.record_jusspay_sandbox_receipt(text, text, text, text, text) FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO jbh_sandbox_api;
 GRANT EXECUTE ON FUNCTION public.record_jusspay_sandbox_receipt(text, text, text, text, text) TO jbh_sandbox_api;
-GRANT jbh_sandbox_api TO authenticated;
+GRANT jbh_sandbox_api TO authenticator;
