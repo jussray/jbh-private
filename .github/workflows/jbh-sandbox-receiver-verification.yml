@@ -1,0 +1,36 @@
+name: JussPay Sandbox Receiver Verification
+
+on:
+  push:
+    branches:
+      - feat/jbh-sandbox-receiver-isolation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jbh-sandbox-receiver-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Select Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install locked dependencies with declared npm
+        run: npx --yes npm@10.9.2 ci
+
+      - name: Verify private Worker and sandbox receipt contract
+        run: npx --yes npm@10.9.2 run verify:worker:cloudflare
