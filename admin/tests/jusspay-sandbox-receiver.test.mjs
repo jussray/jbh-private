@@ -37,7 +37,12 @@ async function signedRequest(body = payload, secret = hmacSecret) {
   });
 }
 
-function decodeB64Url(value) {\n  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');\n  return Uint8Array.from(Buffer.from(normalized + '='.repeat((4 - normalized.length % 4) % 4), 'base64'));\n}\n\nfunction env(privateKey, overrides = {}) {
+function decodeB64Url(value) {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(Buffer.from(normalized + '='.repeat((4 - normalized.length % 4) % 4), 'base64'));
+}
+
+function env(privateKey, overrides = {}) {
   return {
     JBH_JUSSPAY_RECEIPTS_ENABLED: 'true',
     JBH_JUSSPAY_RECEIPT_SECRET: hmacSecret,
