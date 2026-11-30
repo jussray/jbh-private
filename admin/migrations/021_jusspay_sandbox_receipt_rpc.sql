@@ -146,4 +146,5 @@ $fn$;
 REVOKE ALL ON FUNCTION public.record_jusspay_sandbox_receipt(text, text, text, text, text) FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO jbh_sandbox_api;
 GRANT EXECUTE ON FUNCTION public.record_jusspay_sandbox_receipt(text, text, text, text, text) TO jbh_sandbox_api;
+REVOKE jbh_sandbox_api FROM authenticated;
 GRANT jbh_sandbox_api TO authenticator;
