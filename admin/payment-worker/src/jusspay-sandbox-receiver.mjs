@@ -109,9 +109,7 @@ export default {
     try {
       const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(raw)))]
         .map(byte => byte.toString(16).padStart(2, "0")).join("");
-      let stage = "token";
       const token = await createDatabaseToken(env);
-      stage = "data_api";
       const endpoint = env.NEON_DATA_API_URL.replace(/\/$/, "");
       const response = await fetch(endpoint + "/rpc/record_jusspay_sandbox_receipt", {
         method: "POST",
