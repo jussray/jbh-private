@@ -7,7 +7,7 @@ preview_urls = false
 
 [vars]
 JBH_JUSSPAY_RECEIPTS_ENABLED = "true"
-NEON_DATA_API_URL = "pending"
+NEON_DATA_API_URL = "https://ep-withered-pond-bd1hdhn4.apirest.c-8.us-east-2.aws.neon.tech/jbh_sandbox/rest/v1"
 
 [observability]
 enabled = true
