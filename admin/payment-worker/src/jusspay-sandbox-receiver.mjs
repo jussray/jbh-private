@@ -1,11 +1,4 @@
-const JWK = {
-  kty: "RSA",
-  use: "sig",
-  alg: "RS256",
-  kid: "jbh-sandbox-2026-01",
-  n: "uFTzaWuWh6gP5CozqFkpxvySj9pSW8PC_UOlbMuaIvTVj3fgDIcCViilrkcFRzH0Bshs33-Lu9IjlGJkF5VdwCBOISZ3CkoPt37dfdzp9hftOxI8xbQn1y3EdNKVCg7aK8nxTL4xTx5qvyujpgO7gnG1tETOYmGwJEbobwJwECw36ZgK864EB2D8f_XGsPhUjg6qOQO1bI-MngnSMjqw6v8X3j-dGpf9zudxSaYAF1AQI_FPluiHYT4yBhdGW1QElR_Cizlr9xxYu3JOeP2ZekmJ3UZFPdMwe9ibT1yEIxSiwTCbu7EgqhVaJFhXbMgfTiqkGbFTEf04hdR82tVMPQ",
-  e: "AQAB"
-};
+const JWK = {"kty":"RSA","use":"sig","alg":"RS256","kid":"jbh-sandbox-2026-01","n":"yK___fQrjWjMZ6UfP9gcyHZ02W1Y3wLFwmAfiNw5-oi-90vpUOxSiagCMJxBoSxBBHpEi9cdgUmcxWP2gqzKKuPxssGX7pURVPoZU_eYn9v0x-hYV5KCehoEIIMFC0iaft1-kuprayJgSaZHX1oh-Or9uPE9sE9Wy_Lxv41bWr2P2M2rUpMeHfIJLya05OhNVjCPmlSRxiNj2qhcRipMCSXtgv5sPQzUyuRnyEOJDY9ZS4AoB-tanVQ9BBu3JImU-7bx3VFQL7Fh9qZuVeYPV_T1_fDWbczGD1BSMBm6SuC--3HywRmV0c0I40h7nwb1wEi6595KO6PVY2SXGbwp3w","e":"AQAB"};
 const enc = new TextEncoder();
 const json = (value, status = 200, cache = "no-store") => new Response(JSON.stringify(value), {
   status,
