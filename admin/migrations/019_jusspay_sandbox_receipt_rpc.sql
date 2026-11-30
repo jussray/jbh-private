@@ -19,7 +19,22 @@ DECLARE
   v_rows integer;
   v_reason text;
 BEGIN
+  -- Serialize every transition for an order and every use of a Stripe event ID.
+  -- This closes the absent-row race between first paid receipts and first holds,
+  -- and prevents one event ID being accepted in both tables.
+  PERFORM pg_advisory_xact_lock(hashtextextended('jusspay-sandbox-order:' || p_order_id, 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('jusspay-sandbox-event:' || p_event_id, 0));
+
   IF p_state = 'awaiting_owner_dispatch' THEN
+    -- Stripe event IDs are globally unique across the receipt and hold ledgers.
+    SELECT order_id INTO v_receipt
+      FROM jusspay_sandbox_holds
+     WHERE event_id = p_event_id
+     FOR UPDATE;
+    IF FOUND THEN
+      RETURN jsonb_build_object('error', 'receipt_conflict');
+    END IF;
+
     SELECT order_id, payment_intent_id, reason
       INTO v_hold
       FROM jusspay_sandbox_holds
@@ -54,6 +69,15 @@ BEGIN
        AND v_receipt.receipt_sha256 = p_receipt_sha256 THEN
       RETURN jsonb_build_object('received', true, 'state', v_receipt.state, 'duplicate', true);
     END IF;
+    RETURN jsonb_build_object('error', 'receipt_conflict');
+  END IF;
+
+  -- A hold event cannot reuse an event ID already recorded as a paid receipt.
+  SELECT order_id INTO v_receipt
+    FROM jusspay_sandbox_receipts
+   WHERE event_id = p_event_id
+   FOR UPDATE;
+  IF FOUND THEN
     RETURN jsonb_build_object('error', 'receipt_conflict');
   END IF;
 
