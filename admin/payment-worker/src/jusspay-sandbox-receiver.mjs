@@ -128,7 +128,7 @@ export default {
           p_receipt_sha256: digest
         })
       });
-      if (!response.ok) return json({ error: "data_api_rejected", status: response.status }, 503);
+      if (!response.ok) return json({ error: "data_api_rejected", status: response.status, detail: (await response.text()).slice(0, 240) }, 503);
       const result = await response.json();
       if (result?.error === "receipt_conflict") return json({ error: "receipt_conflict" }, 409);
       if (result?.received !== true || !["awaiting_owner_review", "hold"].includes(result.state)) {
