@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
 import receiver from '../payment-worker/src/jusspay-sandbox-receiver.mjs';
 
 const enc = new TextEncoder();
@@ -51,6 +52,12 @@ function env(privateKey, overrides = {}) {
     ...overrides,
   };
 }
+
+test('grants the dedicated JWT role only to the Neon Data API authenticator', async () => {
+  const migration = await readFile(new URL('../migrations/019_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
+  assert.match(migration, /GRANT jbh_sandbox_api TO authenticator;/);
+  assert.doesNotMatch(migration, /GRANT jbh_sandbox_api TO authenticated;/);
+});
 
 test('publishes only the public signing key through JWKS', async () => {
   const response = await receiver.fetch(new Request('https://receiver.example.test/.well-known/jwks.json'), {});
