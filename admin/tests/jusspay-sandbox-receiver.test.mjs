@@ -37,7 +37,7 @@ async function signedRequest(body = payload, secret = hmacSecret) {
   });
 }
 
-function env(privateKey, overrides = {}) {
+function decodeB64Url(value) {\n  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');\n  return Uint8Array.from(Buffer.from(normalized + '='.repeat((4 - normalized.length % 4) % 4), 'base64'));\n}\n\nfunction env(privateKey, overrides = {}) {
   return {
     JBH_JUSSPAY_RECEIPTS_ENABLED: 'true',
     JBH_JUSSPAY_RECEIPT_SECRET: hmacSecret,
@@ -84,10 +84,10 @@ test('accepts a signed sandbox receipt and sends a short-lived role-scoped JWT t
     const [header, claims, signature] = init.headers.authorization.slice('Bearer '.length).split('.');
     const publicKey = await crypto.subtle.importKey('jwk', await crypto.subtle.exportKey('jwk', pair.publicKey), {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
     const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey,
-      Uint8Array.from(Buffer.from(signature.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((signature.length + 3) % 4), 'base64')),
+      decodeB64Url(signature),
       enc.encode(header + '.' + claims));
     assert.equal(valid, true);
-    const tokenClaims = JSON.parse(Buffer.from(claims.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((claims.length + 3) % 4), 'base64').toString('utf8'));
+    const tokenClaims = JSON.parse(Buffer.from(decodeB64Url(claims)).toString('utf8'));
     assert.equal(tokenClaims.role, 'jbh_sandbox_api');
     assert.equal(tokenClaims.aud, 'jbh-sandbox-data-api');
     assert.ok(tokenClaims.exp - tokenClaims.iat <= 120);
@@ -98,13 +98,12 @@ test('accepts a signed sandbox receipt and sends a short-lived role-scoped JWT t
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {received: true, state: 'awaiting_owner_review', duplicate: false});
     assert.equal(captured.url, dataApi + '/rpc/record_jusspay_sandbox_receipt');
-    assert.deepEqual(JSON.parse(captured.init.body), {
-      p_order_id: payload.orderId,
-      p_event_id: payload.eventId,
-      p_payment_intent_id: payload.paymentIntentId,
-      p_state: payload.state,
-      p_receipt_sha256: assert.match(JSON.parse(captured.init.body).p_receipt_sha256, /^[a-f0-9]{64}$/) && JSON.parse(captured.init.body).p_receipt_sha256,
-    });
+    const rpcBody = JSON.parse(captured.init.body);
+    assert.equal(rpcBody.p_order_id, payload.orderId);
+    assert.equal(rpcBody.p_event_id, payload.eventId);
+    assert.equal(rpcBody.p_payment_intent_id, payload.paymentIntentId);
+    assert.equal(rpcBody.p_state, payload.state);
+    assert.match(rpcBody.p_receipt_sha256, /^[a-f0-9]{64}$/);
   } finally {
     globalThis.fetch = oldFetch;
   }
