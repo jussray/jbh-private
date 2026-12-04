@@ -15,10 +15,12 @@ test("independent authority is denied by default, expires and cannot be written 
 });
 test("checkout probe checks authority but receipt recording is unchanged",()=>{
  const source=read("admin/payment-worker/src/jusspay-live-receipt.ts");
+ const model=read("admin/payment-worker/src/jusspay-live-receipt-model.ts");
  const [receipt,probe]=source.split("export async function handleJussPayLiveReceiptReadiness");
  assert.doesNotMatch(receipt,/await liveCheckoutAuthority/);
  assert.match(probe,/if \(!await liveCheckoutAuthority\(env,coreReleaseSha\)\) return json\(\{error:"checkout_authority_unavailable"\},503\)/);
- assert.match(probe,/checkoutAuthority:"approved-v3"/);
+ assert.match(probe,/buildReadinessResult\(probe,env\.RELEASE_SHA\)/);
+ assert.match(model,/checkoutAuthority: "approved-v3"/);
 });
 test("legacy checkout cannot create a live order or Stripe session",()=>{
  const src=read("admin/api/checkout.ts");
@@ -38,10 +40,14 @@ test("only an independently approved exact release pair can grant checkout readi
  const receiver=read("admin/payment-worker/src/jusspay-live-receipt.ts");
  for(const s of ["core_release_sha","receiver_release_sha","NOT approved OR","expires_at IS NOT NULL"])assert.ok(sql.includes(s),s);
  for(const s of ["core_release_sha = ${coreReleaseSha}","receiver_release_sha = ${env.RELEASE_SHA}"])assert.ok(policy.includes(s),s);
- assert.match(receiver,/jusspay-live-readiness@v3/);
- assert.doesNotMatch(receiver,/jusspay-live-readiness@v1/);
- assert.match(receiver,/Object\.keys\(probe\)\.length!==3/);
- assert.match(receiver,/coreReleaseSha,nonce,releaseSha:env\.RELEASE_SHA/);
+ assert.match(model,/export const READINESS_SCHEMA = "jbh-private\/jusspay-live-readiness@v3"/);
+ assert.doesNotMatch(model,/jusspay-live-readiness@v1/);
+ assert.match(model,/Object\.keys\(b\)\.length !== 3/);
+ assert.match(model,/coreReleaseSha: probe\.coreReleaseSha/);
+ assert.match(model,/nonce: probe\.nonce/);
+ assert.match(model,/releaseSha/);
+ assert.match(receiver,/parseReadinessProbe\(parsed\)/);
+ assert.match(receiver,/buildReadinessResult\(probe,env\.RELEASE_SHA\)/);
 });
 
 test("authority migration contains two complete SHA checks and exactly one closed seed",()=>{
