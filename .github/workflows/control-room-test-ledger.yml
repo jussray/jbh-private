@@ -103,6 +103,9 @@ jobs:
       - name: Verify runtime-state invalidation contract
         run: node --test test/control-room-runtime-state.test.mjs
 
+      - name: Verify Access policy readback contract (no credentials)
+        run: node --test test/access-policy-readback.test.mjs
+
       - name: Record tracked config and runtime-state proof boundary
         run: node scripts/control-room-runtime-state.mjs
 
