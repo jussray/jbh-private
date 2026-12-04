@@ -15,22 +15,42 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
-      - name: Checkout exact branch head
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - name: Fetch immutable head without reusable actions or stored credentials
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test -n "$GH_TOKEN"
+          git init .
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "$EXPECTED_HEAD_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
 
-      - name: Select Node 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      - name: Select hosted Node 24
+        shell: bash
+        run: |
+          set -euo pipefail
+          node24_root="$(find /opt/hostedtoolcache/node -maxdepth 1 -mindepth 1 -type d -name '24.*' | sort -V | tail -1)"
+          test -x "$node24_root/x64/bin/node"
+          printf '%s\n' "$node24_root/x64/bin" >> "$GITHUB_PATH"
+          "$node24_root/x64/bin/node" --version | grep -E '^v24\.'
 
       - name: Install locked dependencies with declared npm
         run: npx --yes npm@10.9.2 ci
 
       - name: Verify private Worker and sandbox receipt contract
         run: npx --yes npm@10.9.2 run verify:worker:cloudflare
+
+      - name: Verify sandbox bundle without uploading or changing traffic
+        env:
+          CI: "true"
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --no-install wrangler deploy --dry-run --config wrangler.sandbox.toml --outdir .wrangler/sandbox-dry-run
