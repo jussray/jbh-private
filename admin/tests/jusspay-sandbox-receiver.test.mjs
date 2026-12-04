@@ -62,17 +62,29 @@ test('grants the dedicated JWT role only to the Neon Data API authenticator', as
 
 test('sandbox migration keeps superseded hold event IDs in a durable ledger', async () => {
   const migration = await readFile(new URL('../migrations/021_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
-  assert.match(migration, /CREATE TABLE public\\.jusspay_sandbox_receipt_events/);
-  assert.match(migration, /FROM public\\.jusspay_sandbox_receipt_events\\s+WHERE event_id = p_event_id/);
+  assert.match(migration, /CREATE TABLE public\.jusspay_sandbox_receipt_events\s*\(\s*event_id text PRIMARY KEY/);
+  assert.match(migration, /FROM public\.jusspay_sandbox_receipt_events\s+WHERE event_id = p_event_id\s+FOR UPDATE/);
+  assert.match(migration, /v_event\.order_id IS DISTINCT FROM p_order_id/);
+  assert.match(migration, /v_event\.payment_intent_id IS DISTINCT FROM p_payment_intent_id/);
+  assert.match(migration, /v_event\.event_state IS DISTINCT FROM p_state/);
+  assert.match(migration, /v_event\.receipt_sha256 IS DISTINCT FROM p_receipt_sha256/);
+  assert.match(migration, /FROM public\.jusspay_sandbox_receipts;/);
+  assert.match(migration, /FROM public\.jusspay_sandbox_holds;/);
+  assert.doesNotMatch(migration, /DELETE FROM public\.jusspay_sandbox_receipt_events|UPDATE public\.jusspay_sandbox_receipt_events/i);
+  assert.match(migration, /GRANT SELECT, INSERT ON public\.jusspay_sandbox_receipt_events TO jbh_sandbox_api;/);
   assert.match(migration, /REVOKE jbh_sandbox_api FROM authenticated;/);
 });
 
 test('serializes per-order transitions and rejects Stripe event ID reuse across ledgers', async () => {
-  const migration = await readFile(new URL('../migrations/019_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
-  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-order:' \|\| p_order_id, 0\)\)/);
-  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-event:' \|\| p_event_id, 0\)\)/);
-  assert.match(migration, /FROM jusspay_sandbox_holds\s+WHERE event_id = p_event_id\s+FOR UPDATE/);
-  assert.match(migration, /FROM jusspay_sandbox_receipts\s+WHERE event_id = p_event_id\s+FOR UPDATE/);
+  const migration = await readFile(new URL('../migrations/021_jusspay_sandbox_receipt_rpc.sql', import.meta.url), 'utf8');
+  const orderLock = migration.match(/pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-order:' \|\| p_order_id, 0\)\)/);
+  const eventLock = migration.match(/pg_advisory_xact_lock\(hashtextextended\('jusspay-sandbox-event:' \|\| p_event_id, 0\)\)/);
+  assert.ok(orderLock && eventLock && orderLock.index < eventLock.index);
+  const journalLookup = migration.match(/FROM public\.jusspay_sandbox_receipt_events\s+WHERE event_id = p_event_id\s+FOR UPDATE/);
+  assert.ok(journalLookup && eventLock.index < journalLookup.index);
+  assert.match(migration, /EXISTS \(SELECT 1 FROM public\.jusspay_sandbox_receipts WHERE event_id = p_event_id\)/);
+  assert.match(migration, /OR EXISTS \(SELECT 1 FROM public\.jusspay_sandbox_holds WHERE event_id = p_event_id\)/);
+  assert.match(migration, /EXCEPTION WHEN unique_violation THEN\s+RETURN jsonb_build_object\('error', 'receipt_conflict'\)/);
 });
 
 test('publishes only the public signing key through JWKS', async () => {
