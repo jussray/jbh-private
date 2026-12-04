@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {buildReadinessResult,parseReadinessProbe} from "../../.worker-test-dist/jusspay-live-receipt-model.js";
 const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
 test("independent authority is denied by default, expires and cannot be written by the reader",()=>{
  const sql=read("admin/migrations/020_jbh_live_checkout_authority.sql");
@@ -15,12 +16,17 @@ test("independent authority is denied by default, expires and cannot be written 
 });
 test("checkout probe checks authority but receipt recording is unchanged",()=>{
  const source=read("admin/payment-worker/src/jusspay-live-receipt.ts");
- const model=read("admin/payment-worker/src/jusspay-live-receipt-model.ts");
  const [receipt,probe]=source.split("export async function handleJussPayLiveReceiptReadiness");
  assert.doesNotMatch(receipt,/await liveCheckoutAuthority/);
  assert.match(probe,/if \(!await liveCheckoutAuthority\(env,coreReleaseSha\)\) return json\(\{error:"checkout_authority_unavailable"\},503\)/);
  assert.match(probe,/buildReadinessResult\(probe,env\.RELEASE_SHA\)/);
- assert.match(model,/checkoutAuthority: "approved-v3"/);
+ const guard=probe.indexOf("if (!await liveCheckoutAuthority");
+ const build=probe.indexOf("buildReadinessResult(probe,env.RELEASE_SHA)");
+ const sign=probe.indexOf("signReadinessResponse(JSON.stringify(result),secret)");
+ assert.ok(guard>=0 && guard<build && build<sign,"authorization must precede response construction and signing");
+ const parsed=parseReadinessProbe({schema:"jbh-private/jusspay-live-readiness@v3",coreReleaseSha:"a".repeat(40),nonce:"12345678-1234-4234-8234-123456789abc"});
+ assert.ok(parsed);
+ assert.equal(buildReadinessResult(parsed,"b".repeat(40)).checkoutAuthority,"approved-v3");
 });
 test("legacy checkout cannot create a live order or Stripe session",()=>{
  const src=read("admin/api/checkout.ts");
@@ -40,12 +46,18 @@ test("only an independently approved exact release pair can grant checkout readi
  const receiver=read("admin/payment-worker/src/jusspay-live-receipt.ts");
  for(const s of ["core_release_sha","receiver_release_sha","NOT approved OR","expires_at IS NOT NULL"])assert.ok(sql.includes(s),s);
  for(const s of ["core_release_sha = ${coreReleaseSha}","receiver_release_sha = ${env.RELEASE_SHA}"])assert.ok(policy.includes(s),s);
- assert.match(model,/export const READINESS_SCHEMA = "jbh-private\/jusspay-live-readiness@v3"/);
- assert.doesNotMatch(model,/jusspay-live-readiness@v1/);
- assert.match(model,/Object\.keys\(b\)\.length !== 3/);
- assert.match(model,/coreReleaseSha: probe\.coreReleaseSha/);
- assert.match(model,/nonce: probe\.nonce/);
- assert.match(model,/releaseSha/);
+ const schema="jbh-private/jusspay-live-readiness@v3";
+ const coreReleaseSha="a".repeat(40),releaseSha="b".repeat(40),nonce="12345678-1234-4234-8234-123456789abc";
+ const input={schema,coreReleaseSha,nonce};
+ const parsed=parseReadinessProbe(input);
+ assert.deepEqual(parsed,input);
+ assert.equal(parseReadinessProbe({...input,schema:"jbh-private/jusspay-live-readiness@v1"}),null);
+ assert.equal(parseReadinessProbe({...input,unexpected:true}),null);
+ assert.equal(parseReadinessProbe({...input,coreReleaseSha:"invalid"}),null);
+ assert.equal(parseReadinessProbe({...input,nonce:"invalid"}),null);
+ const result=buildReadinessResult(parsed,releaseSha);
+ assert.deepEqual(result,{schema,livemode:true,configured:true,checkoutAuthority:"approved-v3",coreReleaseSha,nonce,releaseSha});
+ assert.deepEqual(Object.keys(result),["schema","livemode","configured","checkoutAuthority","coreReleaseSha","nonce","releaseSha"]);
  assert.match(receiver,/parseReadinessProbe\(parsed\)/);
  assert.match(receiver,/buildReadinessResult\(probe,env\.RELEASE_SHA\)/);
 });
