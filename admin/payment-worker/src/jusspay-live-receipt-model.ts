@@ -37,3 +37,23 @@ export async function signReadinessResponse(raw: string, secret: string): Promis
   const mac = await crypto.subtle.sign("HMAC",key,enc.encode("jbh-readiness-response@v3\n"+raw));
   return Array.from(new Uint8Array(mac),x=>x.toString(16).padStart(2,"0")).join("");
 }
+
+export const READINESS_SCHEMA = "jbh-private/jusspay-live-readiness@v3" as const;
+const RELEASE_SHA = /^[a-f0-9]{40}$/;
+const NONCE_V4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+export type ReadinessProbe = { schema: typeof READINESS_SCHEMA; coreReleaseSha: string; nonce: string };
+/** Exact probe contract the JussPay core sends: three keys, nothing else. */
+export function parseReadinessProbe(value: unknown): ReadinessProbe | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const b = value as Record<string, unknown>;
+  if (Object.keys(b).length !== 3 || b["schema"] !== READINESS_SCHEMA ||
+      typeof b["coreReleaseSha"] !== "string" || !RELEASE_SHA.test(b["coreReleaseSha"]) ||
+      typeof b["nonce"] !== "string" || !NONCE_V4.test(b["nonce"])) return null;
+  return {schema: READINESS_SCHEMA, coreReleaseSha: b["coreReleaseSha"], nonce: b["nonce"]};
+}
+/** The signed reply the core verifies byte-for-byte; key order is part of the MAC. */
+export function buildReadinessResult(probe: ReadinessProbe, releaseSha: string | undefined) {
+  return {schema: READINESS_SCHEMA, livemode: true as const, configured: true as const,
+    checkoutAuthority: "approved-v3" as const, coreReleaseSha: probe.coreReleaseSha,
+    nonce: probe.nonce, releaseSha};
+}
