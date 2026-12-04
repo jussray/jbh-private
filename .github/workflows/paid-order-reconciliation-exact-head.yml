@@ -1,6 +1,8 @@
 name: Paid Order Reconciliation Exact-Head Gate
 
 on:
+  push:
+    branches: ['repair/jusspay-live-authority-contract-*']
   pull_request:
     paths:
       - ".control-room/commerce-seam.json"

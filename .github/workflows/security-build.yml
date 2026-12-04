@@ -3,7 +3,7 @@ name: Private security build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'repair/jusspay-live-authority-contract-*']
   pull_request:
   workflow_dispatch:
 
