@@ -8,7 +8,7 @@ const PI = /^pi_[A-Za-z0-9_]+$/;
 const encoder = new TextEncoder();
 const hex = (bytes: Uint8Array) => [...bytes].map(x => x.toString(16).padStart(2, "0")).join("");
 
-export async function handleJussPaySandboxReceipt(request: Request, env: Env): Promise<Response> {
+export async function handleJussPaySandboxReceipt(request: Request, env: Env, sqlFactory: typeof neon = neon): Promise<Response> {
   if (env.JBH_JUSSPAY_RECEIPTS_ENABLED !== "true") return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!env.DATABASE_URL || !env.JBH_JUSSPAY_RECEIPT_SECRET || env.JBH_JUSSPAY_RECEIPT_SECRET.length < 32) {
@@ -34,7 +34,7 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env): P
   }
   const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(raw))));
   try {
-    const sql = neon(env.DATABASE_URL);
+    const sql = sqlFactory(env.DATABASE_URL);
     if (b.state !== "awaiting_owner_dispatch") {
       const existingPaid = await sql`SELECT payment_intent_id FROM jusspay_sandbox_receipts WHERE order_id = ${b.orderId}`;
       if (existingPaid.length && existingPaid[0].payment_intent_id !== b.paymentIntentId) return json({ error: "receipt_conflict" }, 409);
