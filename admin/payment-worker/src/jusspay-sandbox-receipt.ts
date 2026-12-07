@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { type Env, json, readBoundedText } from "./shared";
+import { sandboxReceiptAcknowledgment } from "./jusspay-sandbox-receipt-model";
 
 const ORDER = /^jbho_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EVENT = /^evt_[A-Za-z0-9_]+$/;
@@ -65,7 +66,8 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env): P
         WHERE order_id = ${b.orderId} AND payment_intent_id = ${b.paymentIntentId}
       `;
       const current = await sql`SELECT reason FROM jusspay_sandbox_holds WHERE order_id = ${b.orderId}`;
-      return json({ received: true, state: "hold", reason: current[0]?.reason ?? b.state, duplicate: !holds.length });
+      const ack = sandboxReceiptAcknowledgment(b, "hold", !holds.length);
+      return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
     }
     const rows = await sql`
       INSERT INTO jusspay_sandbox_receipts (order_id, event_id, payment_intent_id, receipt_sha256)
@@ -74,11 +76,15 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env): P
       ON CONFLICT DO NOTHING
       RETURNING order_id
     `;
-    if (rows.length) return json({ received: true, state: "awaiting_owner_review", duplicate: false });
+    if (rows.length) {
+      const ack = sandboxReceiptAcknowledgment(b, "awaiting_owner_review", false);
+      return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
+    }
     const held = await sql`SELECT payment_intent_id FROM jusspay_sandbox_holds WHERE order_id = ${b.orderId}`;
     if (held.length) {
       if (held[0].payment_intent_id !== b.paymentIntentId) return json({ error: "receipt_conflict" }, 409);
-      return json({ received: true, state: "hold", duplicate: true });
+      const ack = sandboxReceiptAcknowledgment(b, "hold", true);
+      return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
     }
     const existing = await sql`
       SELECT order_id, event_id, payment_intent_id, receipt_sha256, state
@@ -87,7 +93,9 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env): P
     if (existing.length !== 1 || existing[0].order_id !== b.orderId ||
         existing[0].event_id !== b.eventId || existing[0].payment_intent_id !== b.paymentIntentId ||
         existing[0].receipt_sha256 !== digest) return json({ error: "receipt_conflict" }, 409);
-    return json({ received: true, state: existing[0].state === "hold" ? "hold" : "awaiting_owner_review", duplicate: true });
+    const state = existing[0].state === "hold" ? "hold" : "awaiting_owner_review";
+    const ack = sandboxReceiptAcknowledgment(b, state, true);
+    return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
   } catch {
     return json({ error: "receipt_storage_unavailable" }, 503);
   }
