@@ -126,6 +126,36 @@ test("idempotent paid replay returns duplicate true only when the stored digest 
   assert.equal(db.calls.length, 3);
 });
 
+test("exact hold-event replay is acknowledged as a duplicate only after identity matches", async () => {
+  const payload = { ...paid("evt_refund_replay"), state: "refunded" };
+  const db = fakeSql([
+    [],
+    [],
+    [{
+      order_id: orderId,
+      event_id: payload.eventId,
+      payment_intent_id: paymentIntentId,
+      reason: "refunded",
+    }],
+    [],
+    [{ reason: "refunded" }],
+  ]);
+  const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    schema: "jbh-private/jusspay-sandbox-receipt@v1",
+    received: true,
+    livemode: false,
+    orderId,
+    eventId: payload.eventId,
+    paymentIntentId,
+    state: "hold",
+    duplicate: true,
+  });
+  assert.equal(db.calls.length, 5);
+  assert.match(db.calls[1].query, /jusspay_sandbox_holds\\.event_id <> EXCLUDED\\.event_id/);
+});
+
 test("invalid signature and live-mode payload never reach the database", async () => {
   const db = fakeSql([]);
   const invalidSignature = await handleJussPaySandboxReceipt(

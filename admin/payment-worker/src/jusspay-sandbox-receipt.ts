@@ -49,6 +49,7 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
             ELSE 'partially_refunded'
           END
         WHERE jusspay_sandbox_holds.payment_intent_id = EXCLUDED.payment_intent_id
+          AND jusspay_sandbox_holds.event_id <> EXCLUDED.event_id
           AND (SELECT COUNT(*) FROM jusspay_sandbox_holds h WHERE h.event_id = EXCLUDED.event_id AND h.order_id <> EXCLUDED.order_id) = 0
         RETURNING order_id, reason
       `;
