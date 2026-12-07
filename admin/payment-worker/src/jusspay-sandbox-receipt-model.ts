@@ -3,7 +3,7 @@ const EVENT = /^evt_[A-Za-z0-9_]+$/;
 const PAYMENT_INTENT = /^pi_[A-Za-z0-9_]+$/;
 
 export function sandboxReceiptAcknowledgment(
-  receipt: { orderId: unknown; eventId: unknown; paymentIntentId: unknown },
+  receipt: Record<string, unknown>,
   state: unknown,
   duplicate: unknown,
 ) {
