@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
-import { type Env, json, readBoundedText } from "./shared";
-import { sandboxReceiptAcknowledgment } from "./jusspay-sandbox-receipt-model";
+import { type Env, json, readBoundedText } from "./shared.js";
+import { sandboxReceiptAcknowledgment } from "./jusspay-sandbox-receipt-model.js";
 
 const ORDER = /^jbho_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EVENT = /^evt_[A-Za-z0-9_]+$/;
