@@ -16,6 +16,7 @@
     "src/shopify-physical-order-model.ts",
     "src/jusspay-live-receipt-model.ts",
     "src/jusspay-sandbox-receipt-model.ts",
+    "src/jusspay-sandbox-receipt.ts",
     "src/fulfillment-review-status-model.ts",
     "src/jusspay-owner-model.ts",
     "src/jusspay-owner-stream.ts"
