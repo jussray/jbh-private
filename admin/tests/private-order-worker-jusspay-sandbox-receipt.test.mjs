@@ -153,7 +153,7 @@ test("exact hold-event replay is acknowledged as a duplicate only after identity
     duplicate: true,
   });
   assert.equal(db.calls.length, 5);
-  assert.match(db.calls[1].query, /jusspay_sandbox_holds\\.event_id <> EXCLUDED\\.event_id/);
+  assert.ok(db.calls[1].query.includes("jusspay_sandbox_holds.event_id <> EXCLUDED.event_id"));
 });
 
 test("invalid signature and live-mode payload never reach the database", async () => {
