@@ -13,6 +13,7 @@ export const protectedWorkflows = [
   '.github/workflows/private-vendor-routing-exact-head.yml',
   '.github/workflows/root-dependency-audit.yml',
   '.github/workflows/security-build.yml',
+  '.github/workflows/source-guard-audit.yml',
   '.github/workflows/workflow-attack-repair-contract.yml',
   '.github/workflows/x-engagement-adapter.yml',
 ];
