@@ -18,19 +18,23 @@ export function scanEntry(path, bytes, mode = '100644') {
   } catch { findings.push('unsupported encoding'); }
   return findings;
 }
-export function scanHead() {
+export function scanHead({localDetails = false} = {}) {
+  if (localDetails && (process.env.CI || process.env.GITHUB_ACTIONS)) throw new Error("Local details are disabled in CI");
   const entries = execFileSync('git', ['ls-tree','-r','-z','HEAD'], {encoding:'utf8',maxBuffer:64*1024*1024}).split('\0').filter(Boolean);
   if (!entries.length) throw new Error('No tracked entries');
   let findings = 0;
+  const byReason = {};
+  const details = [];
   for (const entry of entries) {
     const tab = entry.indexOf('\t');
     const [mode, type, oid] = entry.slice(0,tab).split(' ');
     const path = entry.slice(tab+1);
-    if (type !== 'blob') { findings++; continue; }
-    const bytes = execFileSync('git',['cat-file','blob',oid],{maxBuffer:32*1024*1024});
-    findings += scanEntry(path,bytes,mode).length;
+    const reasons = type !== 'blob' ? ['unsupported git entry'] : scanEntry(path,execFileSync('git',['cat-file','blob',oid],{maxBuffer:32*1024*1024}),mode);
+    findings += reasons.length;
+    for (const reason of reasons) byReason[reason] = (byReason[reason] || 0) + 1;
+    if (localDetails && reasons.length) details.push({path,reasons});
   }
-  console.log(JSON.stringify({scope:'HEAD tree only',entries:entries.length,findings}));
+  console.log(JSON.stringify({scope:'HEAD tree only',entries:entries.length,findings,byReason,...(localDetails ? {details} : {})}));
   if (findings) process.exitCode = 1;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) scanHead();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) scanHead({localDetails:process.argv.includes('--local-details')});
