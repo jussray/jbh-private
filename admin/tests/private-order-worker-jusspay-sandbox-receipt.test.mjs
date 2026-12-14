@@ -211,3 +211,24 @@ test("sandbox hold readback must match payment identity and preserve hold severi
     assert.equal(db.calls.length, 4);
   }
 });
+
+test("paid receipt replay rejects an unknown persisted state instead of acknowledging review", async () => {
+  const payload = paid("evt_paid_unknown_state");
+  for (const state of ["unknown", null, undefined]) {
+    const db = fakeSql([
+      [],
+      [],
+      [{
+        order_id: orderId,
+        event_id: payload.eventId,
+        payment_intent_id: paymentIntentId,
+        receipt_sha256: await sha256(JSON.stringify(payload)),
+        state,
+      }],
+    ]);
+    const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+    assert.equal(db.calls.length, 3);
+  }
+});
