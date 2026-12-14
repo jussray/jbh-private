@@ -285,7 +285,7 @@ def self_test():
         local_dsn = "postgresql://" + "postgres:postgres" + "@127.0.0.1:54322/postgres"
         with open(os.path.join(tmp, "safe.js"), "w") as fh:
             fh.write('const apiToken = "placeholder-token-value-here";\nconst x = process.env.SECRET_TOKEN;\n'
-                     f"const local = '{local_dsn}';\\n")
+                     f"const local = '{local_dsn}';\n")
         os.makedirs(os.path.join(tmp, "app"))
         with open(os.path.join(tmp, "app", ".env.production"), "w") as fh:
             fh.write("EXPO_PUBLIC_SUPABASE_URL=https://example.invalid\nEXPO_PUBLIC_PUBLISHABLE_KEY=" + alnum(30) + "\n")
