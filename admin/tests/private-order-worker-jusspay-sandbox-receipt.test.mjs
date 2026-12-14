@@ -272,3 +272,17 @@ test("sandbox hold readback enforces the full severity matrix for the same inten
     }
   }
 });
+
+test("paid sandbox insert must return exactly the requested order before acknowledging", async () => {
+  for (const rows of [
+    [{ order_id: "jbho_22222222-2222-4222-8222-222222222222" }],
+    [{ order_id: orderId }, { order_id: orderId }],
+    [{}],
+  ]) {
+    const db = fakeSql([rows]);
+    const response = await handleJussPaySandboxReceipt(await signedRequest(paid()), baseEnv, db.factory);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+    assert.equal(db.calls.length, 1);
+  }
+});

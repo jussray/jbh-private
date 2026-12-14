@@ -85,6 +85,9 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
       RETURNING order_id
     `;
     if (rows.length) {
+      if (rows.length !== 1 || rows[0]?.order_id !== b.orderId) {
+        return json({ error: "receipt_storage_unavailable" }, 503);
+      }
       const ack = sandboxReceiptAcknowledgment(b, "awaiting_owner_review", false);
       return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
     }
