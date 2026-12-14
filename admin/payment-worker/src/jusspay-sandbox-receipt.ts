@@ -37,6 +37,7 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
     const sql = sqlFactory(env.DATABASE_URL);
     if (b.state !== "awaiting_owner_dispatch") {
       const existingPaid = await sql`SELECT payment_intent_id FROM jusspay_sandbox_receipts WHERE order_id = ${b.orderId}`;
+      if (existingPaid.length > 1) return json({ error: "receipt_storage_unavailable" }, 503);
       if (existingPaid.length && existingPaid[0].payment_intent_id !== b.paymentIntentId) return json({ error: "receipt_conflict" }, 409);
       const holds = await sql`
         INSERT INTO jusspay_sandbox_holds (order_id, event_id, payment_intent_id, reason)
@@ -93,6 +94,7 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
     }
     const held = await sql`SELECT payment_intent_id FROM jusspay_sandbox_holds WHERE order_id = ${b.orderId}`;
     if (held.length) {
+      if (held.length !== 1) return json({ error: "receipt_storage_unavailable" }, 503);
       if (held[0].payment_intent_id !== b.paymentIntentId) return json({ error: "receipt_conflict" }, 409);
       const ack = sandboxReceiptAcknowledgment(b, "hold", true);
       return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
