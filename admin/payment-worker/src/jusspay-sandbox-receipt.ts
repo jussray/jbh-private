@@ -66,8 +66,12 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
         UPDATE jusspay_sandbox_receipts SET state = 'hold'
         WHERE order_id = ${b.orderId} AND payment_intent_id = ${b.paymentIntentId}
       `;
-      const current = await sql`SELECT reason FROM jusspay_sandbox_holds WHERE order_id = ${b.orderId}`;
-      if (current.length !== 1 || !["refunded", "partially_refunded", "disputed"].includes(current[0]?.reason)) {
+      const current = await sql`SELECT payment_intent_id, reason FROM jusspay_sandbox_holds WHERE order_id = ${b.orderId}`;
+      const reason = current[0]?.reason;
+      // A concurrent stronger hold is safe; a different intent or weaker hold is not.
+      const preservesHold = reason === "disputed" || reason === b.state ||
+        (b.state === "partially_refunded" && reason === "refunded");
+      if (current.length !== 1 || current[0]?.payment_intent_id !== b.paymentIntentId || !preservesHold) {
         return json({ error: "receipt_storage_unavailable" }, 503);
       }
       const ack = sandboxReceiptAcknowledgment(b, "hold", !holds.length);
