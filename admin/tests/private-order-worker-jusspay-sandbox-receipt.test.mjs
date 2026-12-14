@@ -232,3 +232,43 @@ test("paid receipt replay rejects an unknown persisted state instead of acknowle
     assert.equal(db.calls.length, 3);
   }
 });
+
+test("paid replay fails closed for an invalid stored state despite matching identity and digest", async () => {
+  const payload = paid("evt_paid_invalid_stored_state");
+  const digest = await sha256(JSON.stringify(payload));
+  for (const state of [null, "", "awaiting_owner_dispatch", "shipped"]) {
+    const db = fakeSql([[], [], [{
+      order_id: orderId,
+      event_id: payload.eventId,
+      payment_intent_id: paymentIntentId,
+      receipt_sha256: digest,
+      state,
+    }]]);
+    const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
+    assert.equal(response.status, 503, String(state));
+    assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+    assert.equal(db.calls.length, 3);
+  }
+});
+
+test("sandbox hold readback enforces the full severity matrix for the same intent", async () => {
+  const severity = ["partially_refunded", "refunded", "disputed"];
+  for (const [requestedRank, requested] of severity.entries()) {
+    for (const [storedRank, stored] of severity.entries()) {
+      const db = fakeSql([[], [{ order_id: orderId, reason: requested }], [],
+        [{ payment_intent_id: paymentIntentId, reason: stored }]]);
+      const response = await handleJussPaySandboxReceipt(
+        await signedRequest({ ...paid("evt_hold_matrix"), state: requested }), baseEnv, db.factory,
+      );
+      const result = await response.json();
+      const label = `requested ${requested}; stored ${stored}`;
+      assert.equal(response.status, storedRank >= requestedRank ? 200 : 503, label);
+      if (storedRank >= requestedRank) {
+        assert.equal(result.state, "hold", label);
+        assert.equal(result.paymentIntentId, paymentIntentId, label);
+      } else {
+        assert.deepEqual(result, { error: "receipt_storage_unavailable" }, label);
+      }
+    }
+  }
+});
