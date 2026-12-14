@@ -173,3 +173,19 @@ test("invalid signature and live-mode payload never reach the database", async (
   assert.equal(livePayload.status, 400);
   assert.equal(db.calls.length, 0);
 });
+
+test("sandbox hold acknowledgment fails closed without a valid persisted hold readback", async () => {
+  for (const current of [[], [{ reason: "unknown" }], [{ reason: "refunded" }, { reason: "disputed" }]]) {
+    const db = fakeSql([
+      [],
+      [{ order_id: orderId, reason: "refunded" }],
+      [],
+      current,
+    ]);
+    const payload = { ...paid("evt_refund_missing_readback"), state: "refunded" };
+    const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+    assert.equal(db.calls.length, 4);
+  }
+});
