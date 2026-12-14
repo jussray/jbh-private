@@ -286,3 +286,28 @@ test("paid sandbox insert must return exactly the requested order before acknowl
     assert.equal(db.calls.length, 1);
   }
 });
+
+
+test("paid sandbox receipt cannot acknowledge an ambiguous hold lookup", async () => {
+  const db = fakeSql([[], [
+    { payment_intent_id: paymentIntentId },
+    { payment_intent_id: paymentIntentId },
+  ]]);
+  const response = await handleJussPaySandboxReceipt(await signedRequest(paid()), baseEnv, db.factory);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+  assert.equal(db.calls.length, 2);
+});
+
+test("refund hold cannot proceed on ambiguous existing paid receipt identity", async () => {
+  const db = fakeSql([[
+    { payment_intent_id: paymentIntentId },
+    { payment_intent_id: paymentIntentId },
+  ]]);
+  const response = await handleJussPaySandboxReceipt(
+    await signedRequest({ ...paid("evt_ambiguous_paid"), state: "refunded" }), baseEnv, db.factory,
+  );
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+  assert.equal(db.calls.length, 1);
+});
