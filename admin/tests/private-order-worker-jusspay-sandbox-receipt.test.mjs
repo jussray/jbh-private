@@ -79,7 +79,7 @@ test("refund hold is persisted and acknowledged as hold before the caller can se
     [],
     [{ order_id: orderId, reason: "refunded" }],
     [],
-    [{ reason: "refunded" }],
+    [{ payment_intent_id: paymentIntentId, reason: "refunded" }],
   ]);
   const payload = { ...paid("evt_refund_1"), state: "refunded" };
   const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
@@ -138,7 +138,7 @@ test("exact hold-event replay is acknowledged as a duplicate only after identity
       reason: "refunded",
     }],
     [],
-    [{ reason: "refunded" }],
+    [{ payment_intent_id: paymentIntentId, reason: "refunded" }],
   ]);
   const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
   assert.equal(response.status, 200);
@@ -186,6 +186,28 @@ test("sandbox hold acknowledgment fails closed without a valid persisted hold re
     const response = await handleJussPaySandboxReceipt(await signedRequest(payload), baseEnv, db.factory);
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: "receipt_storage_unavailable" });
+    assert.equal(db.calls.length, 4);
+  }
+});
+
+test("sandbox hold readback must match payment identity and preserve hold severity", async () => {
+  for (const [reason, intent, expected] of [
+    ["partially_refunded", paymentIntentId, 503],
+    ["refunded", "pi_other_fixture", 503],
+    ["refunded", paymentIntentId, 200],
+    ["disputed", paymentIntentId, 200],
+  ]) {
+    const db = fakeSql([
+      [],
+      [{ order_id: orderId, reason: "refunded" }],
+      [],
+      [{ payment_intent_id: intent, reason }],
+    ]);
+    const response = await handleJussPaySandboxReceipt(
+      await signedRequest({ ...paid("evt_refund_readback_identity"), state: "refunded" }),
+      baseEnv, db.factory,
+    );
+    assert.equal(response.status, expected);
     assert.equal(db.calls.length, 4);
   }
 });
