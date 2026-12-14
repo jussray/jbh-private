@@ -67,6 +67,9 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
         WHERE order_id = ${b.orderId} AND payment_intent_id = ${b.paymentIntentId}
       `;
       const current = await sql`SELECT reason FROM jusspay_sandbox_holds WHERE order_id = ${b.orderId}`;
+      if (current.length !== 1 || !["refunded", "partially_refunded", "disputed"].includes(current[0]?.reason)) {
+        return json({ error: "receipt_storage_unavailable" }, 503);
+      }
       const ack = sandboxReceiptAcknowledgment(b, "hold", !holds.length);
       return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
     }
