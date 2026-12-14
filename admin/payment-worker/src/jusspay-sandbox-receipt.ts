@@ -101,7 +101,10 @@ export async function handleJussPaySandboxReceipt(request: Request, env: Env, sq
     if (existing.length !== 1 || existing[0].order_id !== b.orderId ||
         existing[0].event_id !== b.eventId || existing[0].payment_intent_id !== b.paymentIntentId ||
         existing[0].receipt_sha256 !== digest) return json({ error: "receipt_conflict" }, 409);
-    const state = existing[0].state === "hold" ? "hold" : "awaiting_owner_review";
+    const state = existing[0].state;
+    if (state !== "hold" && state !== "awaiting_owner_review") {
+      return json({ error: "receipt_storage_unavailable" }, 503);
+    }
     const ack = sandboxReceiptAcknowledgment(b, state, true);
     return ack ? json(ack) : json({ error: "receipt_storage_unavailable" }, 503);
   } catch {
