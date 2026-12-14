@@ -23,7 +23,7 @@ test('blocks unsupported binary content and symlinks', () => {
 });
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,4 +48,9 @@ test('audit reports category counts without paths or values and fails closed', (
   assert.equal(local.status,1);
   assert.deepEqual(JSON.parse(local.stdout).details,[{path:'fixture.txt',reasons:['credential-shaped content']}]);
   assert.ok(!local.stdout.includes(value));
+});
+
+test('history scanner self-test source contains no literal database credential', () => {
+  const source = readFileSync(new URL('../scripts/scan_history.py', import.meta.url));
+  assert.deepEqual(scanEntry('scripts/scan_history.py', source), []);
 });
