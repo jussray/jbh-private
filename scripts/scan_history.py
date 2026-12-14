@@ -280,9 +280,12 @@ def self_test():
             fh.write("X=1\n")
         with open(os.path.join(tmp, ".env.example"), "w") as fh:
             fh.write("STRIPE_SECRET_KEY=your_key_here\n")
+        # Build a loopback-only canary at runtime so the source itself does not
+        # contain a credential-shaped URL; self-test still scans the canary.
+        local_dsn = "postgresql://" + "postgres:postgres" + "@127.0.0.1:54322/postgres"
         with open(os.path.join(tmp, "safe.js"), "w") as fh:
             fh.write('const apiToken = "placeholder-token-value-here";\nconst x = process.env.SECRET_TOKEN;\n'
-                     "const local = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';\n")
+                     f"const local = '{local_dsn}';\\n")
         os.makedirs(os.path.join(tmp, "app"))
         with open(os.path.join(tmp, "app", ".env.production"), "w") as fh:
             fh.write("EXPO_PUBLIC_SUPABASE_URL=https://example.invalid\nEXPO_PUBLIC_PUBLISHABLE_KEY=" + alnum(30) + "\n")
