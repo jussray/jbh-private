@@ -16,7 +16,10 @@ export function scanEntry(path, bytes, mode = '100644') {
   const findings = [];
   if (!['100644', '100755'].includes(mode)) findings.push('unsupported git entry');
   if (restricted.test(path) || (/(^|\/)\.env(?:\.|$)/i.test(path) && !/\.env\.(example|sample)$/i.test(path))) findings.push('restricted path');
-  if (recognizedImage(path, bytes)) return findings;
+  if (/\.(?:jpe?g|png)$/i.test(path)) {
+    if (!recognizedImage(path, bytes)) findings.push('invalid image encoding');
+    return findings;
+  }
   try {
     const content = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
     if (content.includes('\0')) findings.push('unsupported binary');
