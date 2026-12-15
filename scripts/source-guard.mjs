@@ -7,10 +7,16 @@ const credentials = [
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/,
   /\b(?:postgres(?:ql)?|mysql):\/\/[^\s"'<>]+:[^\s"'<>]+@/i,
 ];
+function recognizedImage(path, bytes) {
+  if (/\\.jpe?g$/i.test(path)) return bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
+  if (/\\.png$/i.test(path)) return bytes.length >= 20 && Buffer.from(bytes.subarray(0, 8)).equals(Buffer.from([137,80,78,71,13,10,26,10])) && Buffer.from(bytes.subarray(bytes.length - 12, bytes.length - 8)).toString('ascii') === 'IEND';
+  return false;
+}
 export function scanEntry(path, bytes, mode = '100644') {
   const findings = [];
   if (!['100644', '100755'].includes(mode)) findings.push('unsupported git entry');
   if (restricted.test(path) || (/(^|\/)\.env(?:\.|$)/i.test(path) && !/\.env\.(example|sample)$/i.test(path))) findings.push('restricted path');
+  if (recognizedImage(path, bytes)) return findings;
   try {
     const content = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
     if (content.includes('\0')) findings.push('unsupported binary');
