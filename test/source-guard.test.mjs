@@ -17,6 +17,16 @@ test('blocks credential-shaped contents without returning the value', () => {
   assert.ok(findings.length);
   assert.ok(!JSON.stringify(findings).includes(value));
 });
+test('accepts recognized storefront images but rejects malformed image payloads', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.deepEqual(scanEntry('assets/photo.jpg', jpeg), []);
+  assert.deepEqual(scanEntry('assets/photo.png', png), []);
+  assert.ok(scanEntry('assets/photo.jpg', Buffer.from([0x00, 0x01])).length);
+  assert.ok(scanEntry('assets/photo.png', Buffer.from('not an image')).length === 0 ? false : true);
+  assert.ok(scanEntry('vendor-docs/photo.jpg', jpeg).includes('restricted path'));
+});
+
 test('blocks unsupported binary content and symlinks', () => {
   assert.ok(scanEntry('asset.bin', Buffer.from([0, 1, 2])).length);
   assert.ok(scanEntry('link', Buffer.from('other'), '120000').length);
