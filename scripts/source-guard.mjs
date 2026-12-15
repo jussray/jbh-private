@@ -17,8 +17,8 @@ export function scanEntry(path, bytes, mode = '100644') {
   if (!['100644', '100755'].includes(mode)) findings.push('unsupported git entry');
   if (restricted.test(path) || (/(^|\/)\.env(?:\.|$)/i.test(path) && !/\.env\.(example|sample)$/i.test(path))) findings.push('restricted path');
   if (/\.(?:jpe?g|png)$/i.test(path)) {
-    if (!recognizedImage(path, bytes)) findings.push('invalid image encoding');
-    return findings;
+    if (recognizedImage(path, bytes)) return findings;
+    findings.push('invalid image encoding');
   }
   try {
     const content = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
@@ -47,3 +47,4 @@ export function scanHead({localDetails = false} = {}) {
   if (findings) process.exitCode = 1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) scanHead({localDetails:process.argv.includes('--local-details')});
+
