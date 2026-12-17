@@ -1,0 +1,11 @@
+{
+  "application": "jbh-private",
+  "repository": "jussray/jbh-private",
+  "commitSHA": "5528b2b430ab5a1a9cbf46e631cbcdfd9089ec75",
+  "criterion": "Ecosystem onboarding inventory: repository inventoried at an exact head with root structure and component presence read from the portfolio audit matrix; staged export set generated from the house skill sources.",
+  "observedAt": "2026-12-02T14:33:15Z",
+  "evidenceHash": "2d5de8b17be018fc515924eb5074e08aac59dcff6ad5613197018a4937393ed4",
+  "evidenceSource": "Portfolio audit matrix row in matrix.json (ecosystem-build-20261202/matrix.json) \u2014 re-issued at firing bound to the fresh head",
+  "status": "VERIFIED",
+  "authorizationGranted": false
+}
