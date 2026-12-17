@@ -7,10 +7,19 @@ const credentials = [
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/,
   /\b(?:postgres(?:ql)?|mysql):\/\/[^\s"'<>]+:[^\s"'<>]+@/i,
 ];
+function recognizedImage(path, bytes) {
+  if (/\.jpe?g$/i.test(path)) return bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
+  if (/\.png$/i.test(path)) return bytes.length >= 20 && Buffer.from(bytes.subarray(0, 8)).equals(Buffer.from([137,80,78,71,13,10,26,10])) && Buffer.from(bytes.subarray(bytes.length - 8, bytes.length - 4)).toString('ascii') === 'IEND';
+  return false;
+}
 export function scanEntry(path, bytes, mode = '100644') {
   const findings = [];
   if (!['100644', '100755'].includes(mode)) findings.push('unsupported git entry');
   if (restricted.test(path) || (/(^|\/)\.env(?:\.|$)/i.test(path) && !/\.env\.(example|sample)$/i.test(path))) findings.push('restricted path');
+  if (/\.(?:jpe?g|png)$/i.test(path)) {
+    if (recognizedImage(path, bytes)) return findings;
+    findings.push('invalid image encoding');
+  }
   try {
     const content = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
     if (content.includes('\0')) findings.push('unsupported binary');
@@ -38,3 +47,4 @@ export function scanHead({localDetails = false} = {}) {
   if (findings) process.exitCode = 1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) scanHead({localDetails:process.argv.includes('--local-details')});
+
