@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readPrivateManifest } from "./private-manifest-loader.mjs";
 import test from "node:test";
 
 const EXPECTED_CODES = [
@@ -33,7 +34,7 @@ const PRODUCT_IDS = new Set([
 
 test("owner-selected vendors remain private, contacted, and dispatch-disabled", async () => {
   const [rawManifest, migration] = await Promise.all([
-    readFile("data/vendor-prospects.json", "utf8"),
+    readPrivateManifest("vendor-prospects.json"),
     readFile("migrations/004_vendor_prospects_seed.sql", "utf8"),
   ]);
   const manifest = JSON.parse(rawManifest);
@@ -76,7 +77,7 @@ test("owner-selected vendors remain private, contacted, and dispatch-disabled", 
 });
 
 test("selected-vendor artifacts contain no credentials or live dispatch activation", async () => {
-  const joined = `${await readFile("data/vendor-prospects.json", "utf8")}\n${await readFile(
+  const joined = `${await readPrivateManifest("vendor-prospects.json")}\n${await readFile(
     "migrations/004_vendor_prospects_seed.sql",
     "utf8",
   )}`;

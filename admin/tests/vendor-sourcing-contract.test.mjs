@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readPrivateManifest } from "./private-manifest-loader.mjs";
 import test from "node:test";
 
 const read = (path) => readFile(path, "utf8");
@@ -55,7 +56,7 @@ test("vendor selection stays inactive until a separate verified activation", asy
   const [adminApi, migration, selectedStack] = await Promise.all([
     read("api/admin/vendor-routing.ts"),
     read("migrations/006_selected_vendor_stack.sql"),
-    read("data/vendor-selection-intent.json"),
+    readPrivateManifest("vendor-selection-intent.json"),
   ]);
 
   assert.match(adminApi, /active: z\.literal\(false\)\.optional\(\)/);
