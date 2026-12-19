@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readPrivateManifest } from "./private-manifest-loader.mjs";
 import test from "node:test";
 
 const read = (path) => readFile(path, "utf8");
@@ -36,7 +37,7 @@ const expectedProducts = new Set([
 
 test("owner-selected stack covers the catalog without dispatch authority", async () => {
   const [rawIntent, catalog] = await Promise.all([
-    read("data/vendor-selection-intent.json"),
+    readPrivateManifest("vendor-selection-intent.json"),
     read("client/src/lib/catalog.ts"),
   ]);
   const intent = JSON.parse(rawIntent);

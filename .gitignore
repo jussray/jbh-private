@@ -8,3 +8,10 @@
 .cache/
 /.worker-test-dist/
 /.wrangler/
+
+# Private operational data: retain outside tracked source.
+/vendor-docs/
+/admin/data/vendor-prospects.json
+/admin/data/vendor-selection-intent.json
+**/private-data/
+**/backups/
